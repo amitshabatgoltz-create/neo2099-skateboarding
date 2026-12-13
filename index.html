@@ -671,6 +671,42 @@ function play(name, fade = 0.18) {
    feet locked to the bolts (two-bone IK), hips/spine/head/arms posed from the rest pose,
    crouch spring for wind-up -> pop -> tuck -> catch -> absorb, procedural push stroke, arms for balance */
 let camShake = 0;
+const CAMDIP = { y: 0, v: 0 };          // camera's soft spring dip on landings (no random shake)
+/* ===== dust: soft puffs from the wheels on landings, powerslides and brakes ===== */
+const DUST = (() => {
+  const N = 320, geo = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), al = new Float32Array(N), sz = new Float32Array(N);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('alpha', new THREE.BufferAttribute(al, 1)); geo.setAttribute('size', new THREE.BufferAttribute(sz, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { color: { value: new THREE.Color(0xd8dde8) }, scale: { value: 600 } },
+    vertexShader: 'attribute float alpha; attribute float size; varying float vA; uniform float scale; void main(){ vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = size * scale / max(0.1, -mv.z); }',
+    fragmentShader: 'uniform vec3 color; varying float vA; void main(){ vec2 c = gl_PointCoord - 0.5; float d = dot(c, c) * 4.0; if (d > 1.0) discard; float f = 1.0 - d; gl_FragColor = vec4(color, vA * f * f); }',
+  });
+  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
+  const vel = new Float32Array(N * 3), life = new Float32Array(N), max = new Float32Array(N); let head = 0;
+  return {
+    mat,
+    emit(x, y, z, n, spd, up) {
+      for (let i = 0; i < n; i++) {
+        const k = head; head = (head + 1) % N; const a = Math.random() * Math.PI * 2, s = spd * (0.35 + Math.random() * 0.65);
+        pos[k * 3] = x + (Math.random() - 0.5) * 0.3; pos[k * 3 + 1] = y + 0.04; pos[k * 3 + 2] = z + (Math.random() - 0.5) * 0.3;
+        vel[k * 3] = Math.cos(a) * s; vel[k * 3 + 1] = up * (0.3 + Math.random() * 0.7); vel[k * 3 + 2] = Math.sin(a) * s;
+        max[k] = life[k] = 0.5 + Math.random() * 0.7; sz[k] = 0.1 + Math.random() * 0.12;
+      }
+    },
+    update(dt) {
+      mat.uniforms.scale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+      for (let k = 0; k < N; k++) {
+        if (life[k] <= 0) { al[k] = 0; continue; }
+        life[k] -= dt; const d = Math.exp(-dt * 3.2);
+        vel[k * 3] *= d; vel[k * 3 + 1] = vel[k * 3 + 1] * d - 0.5 * dt; vel[k * 3 + 2] *= d;
+        pos[k * 3] += vel[k * 3] * dt; pos[k * 3 + 1] += vel[k * 3 + 1] * dt; pos[k * 3 + 2] += vel[k * 3 + 2] * dt;
+        al[k] = Math.max(0, life[k] / max[k]) * 0.32; sz[k] += dt * 0.55;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.alpha.needsUpdate = true; geo.attributes.size.needsUpdate = true;
+    },
+  };
+})();
 const CAM = { d: 4.2, h: 1.4, side: 0, ly: 0.8, ahead: 0, sideSign: 1 };
 const RIG = { ok: false, bones: {}, rest: {}, c: 0, cv: 0, lean: 0, look: 0, arms: 0 };
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _qm = new THREE.Quaternion();
@@ -731,11 +767,25 @@ function rigPose(dt) {
     else if (P.vy > -2.0) { tgt = 0.9; k = 140; }                            // tuck at the top
     else { tgt = 0.35; k = 75; }                                             // legs reach for the ground
   } else if (mode === 'grind' || mode === 'wall') tgt = 0.6;
+  // ---- carve: which edge the weight is on. Centripetal direction of the turn, in model space (+Z = toes) ----
+  { const aw = mode === 'ground' ? P.s * (P.turnW || 0) / G : 0;
+    const cw = new THREE.Vector3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)).multiplyScalar(aw).applyQuaternion(_q1.copy(_qm).invert());
+    RIG.az = (RIG.az || 0) + (clamp(cw.z, -0.85, 0.85) - (RIG.az || 0)) * Math.min(1, dt * 6); }
+  const az = RIG.az;                                         // + toe-side carve, - heel-side carve
+  if (mode === 'ground') tgt += Math.abs(az) * 0.35;         // sink into a hard carve
   RIG.cv += (k * (tgt - RIG.c) - damp * RIG.cv) * dt; RIG.c = clamp(RIG.c + RIG.cv * dt, -0.3, 1.35);
   const c = RIG.c, cp = Math.max(0, c);
   // turning lean and where the head looks
   const turn = clamp((P.visYaw - (RIG.lastYaw ?? P.visYaw)) / Math.max(dt, 1e-3), -3, 3); RIG.lastYaw = P.visYaw;
   RIG.lean += (turn * (P.fakie ? -1 : 1) - RIG.lean) * Math.min(1, dt * 6);
+  // arms: a balance spring kicked by pops / landings and by changes of edge
+  { const daz = (az - (RIG.lastAz ?? az)) / Math.max(dt, 1e-3); RIG.lastAz = az;
+    RIG.armV = (RIG.armV || 0) + (-60 * (RIG.armY || 0) - 7 * RIG.armV - daz * 0.6) * dt;
+    RIG.armY = clamp((RIG.armY || 0) + RIG.armV * dt, -0.25, 0.35); }
+  // the deck tips on its trucks toward the inside of the carve (toe edge = -X goes down for +Z rotation)
+  if (mode === 'ground' && !P.manual) { boardPivot.rotation.z += clamp(az * 0.3, -0.15, 0.15); }
+  // rolling over concrete: a fine buzz through the legs that grows with speed
+  const buzz = mode === 'ground' ? Math.sin(performance.now() * 0.047) * Math.sin(performance.now() * 0.031) * Math.min(1, P.s / 10) * 0.006 : 0;
   // ---- ollie board: tail snaps (nose up), front foot levels it ----
   if (air && !P.trick && !P.bflip && P.grab <= 0 && !P.vert) {
     const t = P.air, s = t < 0.06 ? t / 0.06 : Math.max(0, 1 - (t - 0.06) / 0.24), ang = -0.55 * s * s * (3 - 2 * s);
@@ -745,22 +795,47 @@ function rigPose(dt) {
   boardPivot.position.y += lift; boardPivot.updateMatrixWorld(true);
   // ---- hips ----
   const fakie = P.fakie ? -1 : 1;
-  const hipsY = R.hips.p.y - 0.07 - c * 0.3 + lift * 0.8;
-  const hp = toWorldM(new THREE.Vector3(R.hips.p.x - cp * 0.04, hipsY, R.hips.p.z - cp * 0.06));
+  const hipsY = R.hips.p.y - 0.07 - c * 0.3 + lift * 0.8 + buzz;
+  // weight shift: hips move over the edge you carve on (toes +Z / heels -Z) and a bit toward the front foot on a pop
+  const wz = az * 0.13, wx = air && P.air < 0.25 && !P.vert ? 0.03 : 0;
+  const hp = toWorldM(new THREE.Vector3(R.hips.p.x - cp * 0.04 + wx, hipsY, R.hips.p.z - cp * 0.06 + wz));
   B.hips.position.copy(B.hips.parent.worldToLocal(hp)); B.hips.updateMatrixWorld(true);
-  // model space: character faces +Z, travel (nose) is +X, up +Y
-  poseBone('hips', cp * 0.35, 0.25 * fakie, RIG.lean * 0.12);
-  poseBone('spine', cp * 0.3 + 0.05, 0.3 * fakie, RIG.lean * 0.1);
-  poseBone('chest', cp * 0.22 + 0.06, 0.45 * fakie, RIG.lean * 0.08);
-  poseBone('neck', -cp * 0.2, 0.75 * fakie, 0);
-  poseBone('head', -cp * 0.25 - 0.05, 1.2 * fakie + clamp(RIG.lean * 0.15, -0.3, 0.3), 0);
+  // model space: character faces +Z, travel (nose) is +X, up +Y. Positive X-rotation bends toward the toes:
+  // toe-side carve = lean over the toes, heel-side carve = sit back over the heels
+  const bendA = az * 0.7;
+  poseBone('hips', cp * 0.35 + bendA * 0.4, 0.25 * fakie, RIG.lean * 0.12);
+  poseBone('spine', cp * 0.3 + 0.05 + bendA * 0.35, 0.3 * fakie, RIG.lean * 0.1);
+  poseBone('chest', cp * 0.22 + 0.06 + bendA * 0.25, 0.45 * fakie + az * 0.15 * fakie, RIG.lean * 0.08);
+  poseBone('neck', -cp * 0.2 - bendA * 0.3, 0.75 * fakie, 0);
+  // head: keeps the eyes level, looks into the turn, and in the air looks down to spot the landing
+  const spot = air && P.vy < 0 && !P.vert ? clamp(-P.vy * 0.04, 0, 0.35) : 0;
+  poseBone('head', -cp * 0.25 - 0.05 - bendA * 0.35 + spot, 1.2 * fakie + clamp(RIG.lean * 0.15, -0.3, 0.3), 0);
   // ---- feet: front foot over the front bolts, back foot on the tail ----
   const ft = (frontish, sideX) => new THREE.Vector3(sideX, RIG.ankle + 0.0125, frontish);
   const tFront = ft(0.17, 0.01), tBack = ft(-0.23, -0.0);
   const kneePole = new THREE.Vector3(0, 0, 1).applyQuaternion(_qm);
+  // ollie: the front foot drags up the grip toward the nose while the tail snaps, levelling the board
+  if (air && !P.trick && !P.vert && P.air < 0.32) tFront.z += 0.1 * Math.sin(P.air / 0.32 * Math.PI);
   for (const [s, local] of [['L', tFront], ['R', tBack]]) {
     let T;
-    if (P.trick) { T = local.clone(); T.y += 0.12; riderG.localToWorld(T); }     // flip: feet hover where the deck was
+    if (P.trick) {
+      // feet drive the board: flick (front foot kicks off its edge, back foot pops / scoops the tail),
+      // knees pull up while it turns underneath, then both feet come back down and catch it on the bolts
+      const TK = TRICKS[P.trick.kind], kk = clamp(P.trick.t / P.trick.dur, 0, 1), multi = (P.trick.n || 1) > 1 || flipHeld();
+      const flick = kk < 0.32 ? Math.sin(kk / 0.32 * Math.PI) : 0;
+      const tuck = clamp((kk - 0.08) / 0.22, 0, 1) * (multi ? 1 : 1 - clamp((kk - 0.7) / 0.2, 0, 1));
+      const catchW = multi ? 0 : clamp((kk - 0.74) / 0.2, 0, 1);
+      const off = new THREE.Vector3();
+      if (s === 'L') {          // kickflip: off the toe-side front corner; heelflip: heel pushes forward off the nose
+        const fx = TK.z > 0 ? -0.2 : TK.z < 0 ? -0.07 : TK.x ? 0 : 0.02, fz = TK.z ? 0.16 : 0.05;
+        off.set(fx * flick, 0.05 * flick + 0.15 * tuck, fz * flick);
+      } else {                  // back foot: pop, scoop toward the heels (BS shove) or the toes (FS shove)
+        const sx = TK.y > 0 ? 0.13 : TK.y < 0 ? -0.13 : 0, sz = TK.x ? -0.12 : -0.05;
+        off.set(sx * flick, 0.02 * flick + 0.13 * tuck, sz * flick);
+      }
+      const hover = local.clone().add(off); riderG.localToWorld(hover);
+      T = catchW > 0 ? hover.lerp(boardPivot.localToWorld(local.clone()), catchW * catchW * (3 - 2 * catchW)) : hover;
+    }
     else if (s === 'R' && pushing) {          // push stroke: lift off the tail, step out past the toe edge, plant, sweep back, lift high, back over the tail
       const p = clamp(actions.Push.time / actions.Push.getClip().duration, 0, 1), D = RIG.ankle + 0.0125, G = RIG.ankle - 0.09 + 0.004;
       const K = PUSHK(D, G); let i = 1; while (i < K.length - 1 && K[i][0] < p) i++;
@@ -779,9 +854,11 @@ function rigPose(dt) {
   }
   // ---- arms: balance. front arm toward the nose, back arm toward the tail ----
   if (!(air && P.grab > 0)) {
-    const hm = R.hips.p, spread = air ? 0.55 : 0.36 + cp * 0.06, high = air ? 0.35 + cp * 0.1 : 0.02 + cp * 0.12;
-    const sway = Math.sin(performance.now() / 600) * 0.03;
-    const hands = { L: new THREE.Vector3(hm.x + spread, hipsY + high + sway, hm.z + 0.12 + cp * 0.18), R: new THREE.Vector3(hm.x - spread, hipsY + high - 0.06 - sway, hm.z + 0.02 + cp * 0.1) };
+    const hm = R.hips.p, spread = air ? 0.55 : 0.36 + cp * 0.06 + Math.abs(az) * 0.12, high = (air ? 0.35 + cp * 0.1 : 0.02 + cp * 0.12) + (RIG.armY || 0);
+    // slow breathing sway when cruising, arms counter the carve (lean on the toes -> arms back over the heels)
+    const sway = Math.sin(performance.now() / 600) * 0.03 * (air ? 0.3 : 1), cz = -az * 0.16, tip = az * 0.08;
+    const hands = { L: new THREE.Vector3(hm.x + spread, hipsY + high + sway + tip, hm.z + 0.12 + cp * 0.18 + cz + wz),
+                    R: new THREE.Vector3(hm.x - spread, hipsY + high - 0.06 - sway - tip, hm.z + 0.02 + cp * 0.1 + cz + wz) };
     const elbowPole = new THREE.Vector3(0, -0.6, -1).applyQuaternion(_qm);
     for (const s of ['L', 'R']) { chainIK('upper_arm' + s, 'forearm' + s, 'hand' + s, toWorldM(hands[s]), elbowPole); }
   }
@@ -854,7 +931,9 @@ st.addEventListener('pointerup', stickEnd); st.addEventListener('pointercancel',
   gb.addEventListener('pointerdown', on(true)); gb.addEventListener('pointerup', on(false)); gb.addEventListener('pointercancel', on(false)); gb.addEventListener('pointerleave', on(false)); }
 for (const id of ['bflip', 'bshuv']) { const b = $(id); b.addEventListener('pointerdown', () => touchFlipHeld = true); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => touchFlipHeld = false); }
 for (const [id, code] of [['bwalk', 'KeyF'], ['bollie', 'Space'], ['bflip', 'KeyJ'], ['bshuv', 'KeyL'], ['bsalto', 'KeyQ'], ['bspawn', 'KeyR']])
-  $(id).addEventListener('pointerdown', e => { e.preventDefault(); pressed.add(code); });
+  $(id).addEventListener('pointerdown', e => { e.preventDefault(); pressed.add(code); if (code === 'Space') keys.add('Space'); });
+// the ollie button loads while held and pops on release, like the Space key
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('bollie').addEventListener(ev, () => keys.delete('Space'));
 
 /* ===== flick gestures (mouse / finger / right stick) =====
    down→up ollie · down→up-right kickflip · down→up-left heelflip · down→side (release) shove-it
@@ -1072,11 +1151,15 @@ const G = 16;
 const dirOf = yaw => [Math.sin(yaw), Math.cos(yaw)];
 function slopeBack(x, z, yaw) { const [dx, dz] = dirOf(yaw), e = 0.08; return (H(x, z) - H(x - dx * e, z - dz * e)) / e; }
 
-function ollie(fromGrind) {
-  P.perch = null;
+function ollie(fromGrind, str = 0.8) {
+  P.perch = null; P.pushQ = 0;
   const [dx, dz] = dirOf(P.yaw), t = fromGrind ? 0 : slopeBack(P.x, P.z, P.yaw), c = 1 / Math.sqrt(1 + t * t);
   if (P.fakie) P.pitch = -P.pitch;
-  P.mode = 'air'; P.vx = dx * P.s * c; P.vz = dz * P.s * c; P.vy = Math.max(0, P.s * t * c) + 6.0;
+  // pop: how deep you loaded (str 0..1) sets the height, a little more with speed; the board's own climb on a
+  // ramp (the take-off angle) is carried into the jump
+  const pop = 4.6 + 1.9 * clamp(str, 0, 1) + Math.min(0.6, Math.abs(P.s) * 0.04);
+  P.mode = 'air'; P.vx = dx * P.s * c; P.vz = dz * P.s * c; P.vy = Math.max(0, P.s * t * c) + pop;
+  RIG.armV = (RIG.armV || 0) + 1.6;
   P.bodyYaw = P.yaw + (P.fakie ? Math.PI : 0); P.spin = 0; P.air = 0; P.vert = null; P.trick = null; P.flipDone = 0; P.bflip = null; P.grab = 0; P.manual = false;
   P.y += 0.02; sPop(); playOnce('Ollie');
 }
@@ -1171,8 +1254,14 @@ function stepGround(dt, steer, push, brake) {
   P.s -= G * sn * (MAPID === 'neo' && sn > 0.35 ? 0.45 : 1) * dt; P.s -= P.s * 0.1 * dt + 0.016 * P.s * Math.abs(P.s) * dt;
   if (brake) P.s = Math.max(0, P.s - 7 * dt);
   P.pushCd -= dt;
-  if (push && P.pushCd <= 0 && Math.abs(t) < 0.3 && P.s < 11) { P.s = Math.min(11.5, P.s + 2.4 + (P.s < 2 ? 1.2 : 0)); P.pushCd = 0.55; if (actions.Push) { if (current === 'Push') actions.Push.reset(); else play('Push', 0.1); } }
-  P.yaw += steer * 2.4 * dt * (P.s > 0.3 ? 1 : 0.6);
+  if (push && P.pushCd <= 0 && Math.abs(t) < 0.3 && P.s < 11) { P.pushQ = 2.4 + (P.s < 2 ? 1.2 : 0); P.pushT = -0.2; P.pushCd = 0.55; if (actions.Push) { if (current === 'Push') actions.Push.reset(); else play('Push', 0.1); } }
+  // the push adds speed only while the foot is planted on the ground (≈0.2–0.55 s into the stroke), not all at once
+  if (P.pushQ > 0) { P.pushT += dt; if (P.pushT > 0) { const a = Math.min(P.pushQ, 7.5 * dt); P.s = Math.min(11.5, P.s + a); P.pushQ -= a; } }
+  // steering: weight goes onto the edge gradually, and the faster you go the wider the carve (lateral grip ≈ 9 m/s²)
+  P.steerS = (P.steerS || 0) + (steer - (P.steerS || 0)) * Math.min(1, dt * 7);
+  { const v = Math.abs(P.s), wMax = v > 0.3 ? Math.min(2.6, 8.5 / Math.max(1, v)) + 0.4 : 1.5, w = P.steerS * wMax;
+    P.yaw += w * dt; P.turnW = w;
+    if (v > 2) P.s -= Math.abs(w) * v * 0.012 * dt; }                        // a hard carve scrubs a little speed
   if (P.s < 0) { if (Math.abs(t) > 0.04) { P.yaw += Math.PI; P.s = -P.s; P.fakie = !P.fakie; P.pitch = -P.pitch; } else P.s = 0; }
   const [dx, dz] = dirOf(P.yaw), hs = P.s * c;
   let nx = P.x + dx * hs * dt, nz = P.z + dz * hs * dt;
@@ -1378,22 +1467,30 @@ function land() {
   }
   P.fromEdge = false;
   rumble(0.35, 0.5, 90);
-  RIG.cv += 2.5 + Math.min(6, Math.max(0, -P.vy) * 0.7); camShake = Math.min(0.5, 0.12 + Math.max(0, -P.vy) * 0.03);   // legs absorb the landing
   LOG.push(`land vert=${!!P.vert} air=${P.air.toFixed(2)} vy=${P.vy.toFixed(1)} yaw=${P.bodyYaw.toFixed(2)}`); if (LOG.length > 40) LOG.shift();
   if (P.trick && P.trick.t / P.trick.dur < 0.82) { bailNow('הקרש לא הסתובב עד הסוף!'); return; }
   if (P.trick) trickDone();
   if (P.bflip && P.bflip.t / P.bflip.dur < 0.86) { bailNow('לא סיימת את הסלטה!'); return; }
   if (P.bflip) flipDone();
   endGrab();
-  let travel, speed;
+  let travel, speed, impact = Math.max(0, -P.vy) * 0.45;
   if (P.vert) {
     travel = Math.atan2(P.vx * 0.3 - P.vert.nx, P.vz * 0.3 - P.vert.nz); speed = Math.abs(P.vy) * 0.95 + 0.5;
   } else {
-    const hs = Math.hypot(P.vx, P.vz);
-    travel = hs > 0.8 ? Math.atan2(P.vx, P.vz) : P.bodyYaw;
-    const t = slopeBack(P.x, P.z, travel), c = 1 / Math.sqrt(1 + t * t);
-    speed = hs + Math.max(0, -P.vy) * Math.max(0, -t * c) * 0.9;
+    // split the velocity on the surface you land on: the part along it is kept as rolling speed (landing on a
+    // down-slope keeps / gains momentum), the part into it is the impact the legs absorb; a hard flat landing scrubs speed
+    const e = 0.2, gx = (H(P.x + e, P.z) - H(P.x - e, P.z)) / (2 * e), gz = (H(P.x, P.z + e) - H(P.x, P.z - e)) / (2 * e);
+    const nrm = Math.abs(gx) < 12 && Math.abs(gz) < 12 ? new THREE.Vector3(-gx, 1, -gz).normalize() : new THREE.Vector3(0, 1, 0);
+    const v = new THREE.Vector3(P.vx, P.vy, P.vz), vn = v.dot(nrm), vt = v.clone().addScaledVector(nrm, -vn);
+    const hs = Math.hypot(vt.x, vt.z);
+    travel = hs > 0.8 ? Math.atan2(vt.x, vt.z) : P.bodyYaw;
+    speed = vt.length() * (1 - clamp((-vn - 6) * 0.025, 0, 0.3));
+    impact = Math.max(0, -vn);
   }
+  // the legs take the hit: knees fold by the impact, arms fly up, the camera dips, dust kicks up from the wheels
+  RIG.cv += 2.0 + Math.min(7, impact * 0.75); RIG.armV = (RIG.armV || 0) - Math.min(3, 0.4 + impact * 0.25);
+  CAMDIP.v -= Math.min(2.4, 0.3 + impact * 0.13);
+  DUST.emit(P.x, P.y, P.z, Math.round(5 + impact * 2.2), 0.9 + impact * 0.16, 0.5);
   const diff = Math.abs(wrap(P.bodyYaw - travel));
   if (diff > 0.9 && diff < Math.PI - 0.9) { bailNow('נחיתה עקומה!'); return; }
   P.fakie = diff >= Math.PI - 0.9;
@@ -1557,7 +1654,7 @@ let holdGrab = false, manualHeld = false, touchHold = false, dirName = null, tou
 const clock = new THREE.Clock();
 const camPos = new THREE.Vector3(0, 4, -22), look = new THREE.Vector3();
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.033), now = performance.now() / 1000;
+  const dt = Math.min(clock.getDelta(), 0.033) * (window.__ts || 1), now = performance.now() / 1000;   // __ts: slow motion for testing
   let steer = 0, push = false, brake = false;
   const gpIn = pollPad();
   if (running) {
@@ -1570,7 +1667,16 @@ function tick() {
     steer = clamp(steer, -1, 1);
   }
   const keyTrick = [...pressed].some(c => KEYT[c]) && P.mode !== 'air';
-  const ollieKey = running && (pressed.has('Space') || pressed.has('POP') || keyTrick);
+  // on the ground Space is a real pop: hold = sink into the knees (load), release = pop; a longer load pops higher.
+  // trick keys and the flick gesture pop straight away (the flick already had its pull-down)
+  let groundPop = false, popStr = 0.8;
+  if (running && P.mode === 'ground' && !P.perch && pressed.has('Space') && P.load == null) P.load = 0;
+  if (P.load != null) {
+    if (P.mode !== 'ground' || !running) P.load = null;
+    else if (keys.has('Space')) P.load += dt;
+    else { popStr = clamp(0.25 + P.load / 0.35 * 0.75, 0.25, 1); P.load = null; groundPop = true; }
+  }
+  const ollieKey = running && ((pressed.has('Space') && P.mode !== 'ground') || groundPop || pressed.has('POP') || keyTrick);
   let flickTrick = null;
   for (const c of pressed) { if (KEYT[c]) flickTrick = KEYT[c]; if (c.startsWith('T:')) flickTrick = c.slice(2); }
   let flipReq = pressed.has('KeyQ') ? -1 : pressed.has('KeyE') ? 1 : 0;
@@ -1598,7 +1704,7 @@ function tick() {
   for (let i = 0; i < n; i++) {
     if (P.mode === 'walk') stepWalk(h, dX, dY, pad.run || keys.has('ShiftLeft') || keys.has('ShiftRight') || touchHold);
     else if (P.mode === 'ground') {
-      if (ollieKey && i === 0) { ollie(false); continue; }
+      if (ollieKey && i === 0) { ollie(false, popStr); continue; }
       stepGround(h, steer, push && i === 0, brake);
     } else if (P.mode === 'air') {
       if (ollieKey && i === 0 && P.fromEdge && P.air < 0.15 && !P.trick && !P.vert) { P.mode = 'ground'; P.s = Math.hypot(P.vx, P.vz); P.fromEdge = false; ollie(false); continue; }
@@ -1646,7 +1752,12 @@ function tick() {
     P.visLift = (P.visLift || 0) + (lift - (P.visLift || 0)) * Math.min(1, dt * 25);
     playerG.position.y += P.visLift;
   }
-  P.roll += ((P.mode === 'ground' ? steer * 0.18 * Math.min(1, P.s / 5) : 0) - P.roll) * Math.min(1, dt * 6);
+  // carve lean from real numbers: tan(lean) = lateral acceleration / g. The deck only tips a little on its trucks;
+  // most of the lean is the body (done in rigPose), the whole assembly takes a small share of it
+  { const la = P.mode === 'ground' ? Math.atan(P.s * (P.turnW || 0) / G) : 0;
+    P.leanA = (P.leanA || 0) + (clamp(la, -0.7, 0.7) - (P.leanA || 0)) * Math.min(1, dt * 7);
+    if (P.mode !== 'ground') P.turnW = 0; }
+  P.roll += ((P.mode === 'ground' ? P.leanA * 0.16 * (P.fakie ? -1 : 1) : 0) - P.roll) * Math.min(1, dt * 6);
   { // lie flat on the surface: roll to match the sideways slope; on a wall, stand the board up against it
     let target = 0;
     if (P.mode === 'ground') { const rx = Math.cos(P.visYaw), rz = -Math.sin(P.visYaw), e = 0.2; target = Math.atan((H(P.x + rx * e, P.z + rz * e) - H(P.x - rx * e, P.z - rz * e)) / (2 * e)); }
@@ -1736,6 +1847,8 @@ function tick() {
   }
   // wheels roll with the speed (wheel radius 2.7 cm), not while grinding or in the air
   if (boardWheels.length && (P.mode === 'ground')) { const a = (P.fakie ? -1 : 1) * P.s * dt / 0.027; for (const w of boardWheels) w.rotateZ(-a); }
+  // powerslide / hard braking: wheels scrub dust
+  if (P.mode === 'ground' && P.s > 2.5 && (P.slide || brake) && Math.random() < dt * 40) DUST.emit(P.x, P.y, P.z, 1, 0.8 + P.s * 0.08, 0.35);
 
   // letters
   for (let i = 0; i < letterObjs.length; i++) {
@@ -1802,11 +1915,16 @@ function tick() {
   // speed widens the lens a little; landings shake it
   { const sp = P.mode === 'air' ? Math.hypot(P.vx, P.vz) : P.s, f = 62 + clamp(sp, 0, 12) * 1.0;
     if (Math.abs(camera.fov - f) > 0.05) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
-  if (camShake > 0) { camShake = Math.max(0, camShake - dt * 1.6); const a = camShake * camShake * 0.25; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a; }
+  // landings: a damped spring dips the lens and lets it settle back (felt weight, no jitter)
+  { const st = Math.min(dt, 1 / 30); CAMDIP.v += (-70 * CAMDIP.y - 12 * CAMDIP.v) * st; CAMDIP.y = clamp(CAMDIP.y + CAMDIP.v * st, -0.35, 0.2); camera.position.y += CAMDIP.y; }
   { const hv = P.mode === 'air' ? [P.vx, P.vz] : [Math.sin(P.yaw) * P.s, Math.cos(P.yaw) * P.s], hl = Math.hypot(hv[0], hv[1]) || 1, a = CAM.ahead * Math.min(1, hl / 6);
-    look.set(P.x + hv[0] / hl * a, P.y + CAM.ly, P.z + hv[1] / hl * a); }
+    look.set(P.x + hv[0] / hl * a, P.y + CAM.ly + CAMDIP.y * 0.4, P.z + hv[1] / hl * a); }
   if (window.__camDbg) { const o = window.__camDbg, cy = P.visYaw + o.a; camera.position.set(P.x + Math.sin(cy) * o.d, P.y + o.h, P.z + Math.cos(cy) * o.d); look.set(P.x, P.y + o.ly, P.z); }
-  camera.lookAt(look); drawTrail(); drawHud(dt);
+  camera.lookAt(look);
+  // a touch of roll with the carve, like a camera operator leaning with the rider
+  if (!window.__camDbg) { CAM.roll = (CAM.roll || 0) + ((P.mode === 'ground' ? -clamp(P.leanA || 0, -0.6, 0.6) * 0.07 : 0) - (CAM.roll || 0)) * Math.min(1, dt * 3); camera.rotateZ(CAM.roll); }
+  DUST.update(dt);
+  drawTrail(); drawHud(dt);
   sun.position.set(P.x + 10, 22, P.z + 6); sun.target.position.set(P.x, 0, P.z);
 
   composer.render(dt);
@@ -1816,7 +1934,7 @@ requestAnimationFrame(tick);
 // the mountain map was retired: the city is the only map, so start loading it right away
 for (const o of PEAK_OBJS) o.visible = false; scene.background.set(0x090519); scene.fog.color.set(0x1b0c38);   // no mountain behind the menu while the city loads
 document.querySelector('#maps .mapb[data-map="neo"]').click();
-window.__skate = { LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys };
+window.__skate = { LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys };
 }
 </script>
 </body>
