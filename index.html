@@ -148,6 +148,12 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/jsm/loaders/GLTFLoader.js';
+import { EffectComposer } from './lib/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from './lib/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from './lib/jsm/postprocessing/UnrealBloomPass.js';
+import { GTAOPass } from './lib/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from './lib/jsm/postprocessing/OutputPass.js';
+import { RoomEnvironment } from './lib/jsm/environments/RoomEnvironment.js';
 {
 const $ = id => document.getElementById(id);
 if (matchMedia('(pointer: coarse)').matches) document.documentElement.classList.add('coarse');
@@ -166,12 +172,28 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xa9d4ff);
 scene.fog = new THREE.Fog(0xcfe6ff, 55, 170);
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 420);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-const hemi = new THREE.HemisphereLight(0xe6f4ff, 0x8a7a66, 1.35); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff0d8, 2.6);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+// image quality: image-based lighting, ambient occlusion, bloom, multisampled HDR buffer
+const LOWQ = matchMedia('(pointer: coarse)').matches || /[?&]lowq/.test(location.search);
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture; }
+scene.environmentIntensity = 0.45;
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: LOWQ ? 0 : 4 }));
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.addPass(new RenderPass(scene, camera));
+let gtao = null;
+if (!LOWQ) {
+  gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  gtao.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.4, thickness: 1.2, scale: 1.1, samples: 12 });
+  gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+  gtao.blendIntensity = 0.85; composer.addPass(gtao);
+}
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.5, 0.92); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+const hemi = new THREE.HemisphereLight(0xe6f4ff, 0x8a7a66, 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0d8, 3.0);
+sun.castShadow = true; sun.shadow.mapSize.set(LOWQ ? 2048 : 4096, LOWQ ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 });
-sun.shadow.bias = -0.0006; scene.add(sun, sun.target);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; scene.add(sun, sun.target);
 
 /* ================= textures ================= */
 function canvasTex(w, h, draw, repeat) {
@@ -180,16 +202,66 @@ function canvasTex(w, h, draw, repeat) {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
   return t;
 }
-const concreteTex = canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#c9ccce'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '60,60,60'},${Math.random() * .08})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  g.strokeStyle = 'rgba(80,80,80,.35)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h);
+// tileable value noise (fractal) for surface detail
+function fbmField(N, oct, seed) {
+  const out = new Float32Array(N * N); let amp = 1, tot = 0, s = seed;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let o = 0; o < oct; o++) {
+    const G = 4 << o, grid = new Float32Array(G * G).map(rnd);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const fx = x / N * G, fy = y / N * G, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), g = (i, j) => grid[((j % G) * G) + (i % G)];
+      const v = g(x0, y0) * (1 - sx) * (1 - sy) + g(x0 + 1, y0) * sx * (1 - sy) + g(x0, y0 + 1) * (1 - sx) * sy + g(x0 + 1, y0 + 1) * sx * sy;
+      out[y * N + x] += v * amp;
+    }
+    tot += amp; amp *= 0.55;
+  }
+  for (let i = 0; i < out.length; i++) out[i] /= tot;
+  return out;
+}
+function normalFromHeight(hf, N, strength) {          // height field -> tangent-space normal map
+  const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const hL = hf[y * N + (x + N - 1) % N], hR = hf[y * N + (x + 1) % N], hU = hf[((y + N - 1) % N) * N + x], hD = hf[((y + 1) % N) * N + x];
+    let nx = (hL - hR) * strength, ny = (hU - hD) * strength, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    const i = (y * N + x) * 4; im.data[i] = (nx * 0.5 + 0.5) * 255; im.data[i + 1] = (ny * 0.5 + 0.5) * 255; im.data[i + 2] = (nz * 0.5 + 0.5) * 255; im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
+}
+const TEXN = LOWQ ? 256 : 512;
+const concreteHF = fbmField(TEXN, 6, 1234);
+const concreteTex = canvasTex(TEXN, TEXN, (g, w, h) => {
+  const im = g.createImageData(w, h), stain = fbmField(w, 3, 99);
+  for (let i = 0; i < w * h; i++) {
+    const n = concreteHF[i], s = stain[i], grit = Math.random() * 0.06;
+    let v = 188 + (n - 0.5) * 46 + (s - 0.5) * 30 + (grit - 0.03) * 255 * 0.5;
+    im.data[i * 4] = v + 2; im.data[i * 4 + 1] = v + 3; im.data[i * 4 + 2] = v + 6; im.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  // expansion joints and hairline cracks
+  g.strokeStyle = 'rgba(70,70,74,.55)'; g.lineWidth = 3; g.strokeRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(60,60,64,.35)'; g.lineWidth = 1;
+  for (let k = 0; k < 4; k++) { let x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 14; j++) { x += (Math.random() - 0.5) * 30; y += (Math.random() - 0.3) * 22; g.lineTo(x, y); } g.stroke(); }
+  for (let k = 0; k < 18; k++) { g.fillStyle = `rgba(40,40,40,${0.03 + Math.random() * 0.05})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, 6 + Math.random() * 30, 4 + Math.random() * 18, Math.random() * 3, 0, TAU); g.fill(); }
 }, true);
-const woodTex = canvasTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#c9965f'; g.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 32) { g.fillStyle = y / 32 % 2 ? '#c08b55' : '#d2a26c'; g.fillRect(0, y, w, 30); g.fillStyle = 'rgba(60,30,0,.25)'; g.fillRect(0, y + 30, w, 2); }
-  for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(90,50,10,${Math.random() * 0.12})`; g.fillRect(Math.random() * w, Math.random() * h, 12 + Math.random() * 30, 1); }
+concreteTex.anisotropy = 8;
+const concreteNrm = normalFromHeight(concreteHF, TEXN, 6);
+const woodHF = new Float32Array(TEXN * TEXN);
+const woodTex = canvasTex(TEXN, TEXN, (g, w, h) => {
+  const im = g.createImageData(w, h), grain = fbmField(w, 5, 777), plank = w / 8;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x, row = Math.floor(y / plank), yy = y % plank;
+    const ring = Math.sin((x / w * 40 + grain[i] * 9 + row * 3.7)) * 0.5 + 0.5;
+    const seam = yy < 2 ? 0.55 : 1, tone = [1, 0.94, 1.04, 0.97, 1.02, 0.92, 1.0, 0.96][row % 8];
+    const r = (190 + ring * 28 - grain[i] * 30) * tone * seam, gg = (140 + ring * 22 - grain[i] * 26) * tone * seam, b = (88 + ring * 14 - grain[i] * 20) * tone * seam;
+    im.data[i * 4] = r; im.data[i * 4 + 1] = gg; im.data[i * 4 + 2] = b; im.data[i * 4 + 3] = 255;
+    woodHF[i] = (yy < 2 ? 0 : 1) * 0.8 + ring * 0.15 + grain[i] * 0.05;
+  }
+  g.putImageData(im, 0, 0);
+  for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(40,30,25,.5)'; const row = Math.floor(Math.random() * 8); g.beginPath(); g.arc((Math.random() < .5 ? 0.06 : 0.94) * w, row * plank + plank / 2, 2.2, 0, TAU); g.fill(); }   // screws
 }, true);
+woodTex.anisotropy = 8;
+const woodNrm = normalFromHeight(woodHF, TEXN, 4);
 const boxTex = canvasTex(256, 256, (g, w, h) => {
   g.fillStyle = '#13a89e'; g.fillRect(0, 0, w, h);
   for (let y = 0; y < h; y += 32) { g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, y, w, 16); }
@@ -340,7 +412,7 @@ function gridMesh(fn, x0, x1, z0, z1, res, material, uvMode, keepFlat) {
   g.setIndex(idx); g.computeVertexNormals();
   const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; scene.add(m); return m;
 }
-const matRamp = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.75, side: THREE.DoubleSide });
+const matRamp = new THREE.MeshStandardMaterial({ map: woodTex, normalMap: woodNrm, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.7, side: THREE.DoubleSide });
 const matBox = new THREE.MeshStandardMaterial({ map: boxTex, roughness: 0.75, side: THREE.DoubleSide });
 const matSteel = new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: 0.85, roughness: 0.28 });
 const matYellow = new THREE.MeshStandardMaterial({ color: 0xffc83d, metalness: 0.3, roughness: 0.4 });
@@ -359,7 +431,7 @@ const PEAK_W0 = scene.children.length;   // everything added from here to the le
     const out = Math.max(0, Math.abs(x) - (bankF(z) > 0.5 ? 17 : 24), z - ZMAX - 2, ZMIN - 2 - z);
     return h + Math.min(14, out * out * 0.05) * (0.7 + 0.3 * Math.sin(x * 0.3 + z * 0.17));   // snowy hills outside
   };
-  const m = gridMesh(terrainH, x0, x1, z0, z1, res, new THREE.MeshStandardMaterial({ map: concreteTex, vertexColors: true, roughness: 0.95 }),
+  const m = gridMesh(terrainH, x0, x1, z0, z1, res, new THREE.MeshStandardMaterial({ map: concreteTex, normalMap: concreteNrm, normalScale: new THREE.Vector2(0.5, 0.5), vertexColors: true, roughness: 0.92 }),
     (x, z) => [x * 0.25, z * 0.25], true);
   const pos = m.geometry.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
@@ -452,7 +524,7 @@ fence(23.8, 33, 23.8, 47); fence(-23.8, 54, -23.8, ZMAX); fence(23.8, 54, 23.8, 
     const cap = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.08, w.len), matSteel); cap.position.set(m.position.x, w.base + w.h, m.position.z); scene.add(cap);
   } }
 // the bowl: smooth concrete dish with steel coping
-{ const B = BOWL, mat = new THREE.MeshStandardMaterial({ map: concreteTex, color: 0xc9ccd0, roughness: 0.85, side: THREE.DoubleSide });
+{ const B = BOWL, mat = new THREE.MeshStandardMaterial({ map: concreteTex, normalMap: concreteNrm, normalScale: new THREE.Vector2(0.5, 0.5), color: 0xc9ccd0, roughness: 0.8, side: THREE.DoubleSide });
   const g = new THREE.BufferGeometry(), pos = [], uv = [], idx = [], NR = 28, NA = 72;
   for (let i = 0; i <= NR; i++) for (let j = 0; j <= NA; j++) {
     const r = B.R * i / NR, a = TAU * j / NA, x = B.x + Math.cos(a) * r, z = B.z + Math.sin(a) * r;
@@ -594,11 +666,125 @@ function play(name, fade = 0.18) {
   if (current && actions[current]) actions[current].crossFadeTo(next, fade, false);
   current = name;
 }
+/* ===== procedural rider: a real skate stance built in code every frame =====
+   feet locked to the bolts (two-bone IK), hips/spine/head/arms posed from the rest pose,
+   crouch spring for wind-up -> pop -> tuck -> catch -> absorb, procedural push stroke, arms for balance */
+let camShake = 0;
+const CAM = { d: 4.2, h: 1.4, side: 0, ly: 0.8, ahead: 0, sideSign: 1 };
+const RIG = { ok: false, bones: {}, rest: {}, c: 0, cv: 0, lean: 0, look: 0, arms: 0 };
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _qm = new THREE.Quaternion();
+const _e = new THREE.Euler(), _m4 = new THREE.Matrix4();
+const BOARD_BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR', 'upper_armL', 'forearmL', 'handL', 'upper_armR', 'forearmR', 'handR'];
+function rigInit(m) {
+  const B = RIG.bones; m.traverse(o => { if (o.isBone) B[o.name] = o; });
+  RIG.ok = BOARD_BONES.every(n => B[n]);
+  if (!RIG.ok) return;
+  // rest pose relative to the model: world = modelQ * rel
+  m.updateMatrixWorld(true); m.getWorldQuaternion(_qm); const inv = _qm.clone().invert(), minv = m.matrixWorld.clone().invert();
+  for (const n of BOARD_BONES) RIG.rest[n] = { q: inv.clone().multiply(B[n].getWorldQuaternion(new THREE.Quaternion())), p: B[n].getWorldPosition(new THREE.Vector3()).applyMatrix4(minv) };
+  RIG.ankle = (RIG.rest.footL.p.y + RIG.rest.footR.p.y) / 2;                 // ankle height above the sole
+  RIG.thigh = RIG.rest.thighL.p.distanceTo(RIG.rest.shinL.p); RIG.shin = RIG.rest.shinL.p.distanceTo(RIG.rest.footL.p);
+}
+function setWorldQuat(bone, qWorld, w = 1) {
+  bone.parent.getWorldQuaternion(_q3); _q3.invert().multiply(qWorld);
+  if (w >= 1) bone.quaternion.copy(_q3); else bone.quaternion.slerp(_q3, w);
+  bone.updateMatrixWorld(true);
+}
+// pose a bone in model space: world = modelQ * R(model-space euler) * rest
+function poseBone(n, rx, ry, rz) {
+  _e.set(rx, ry, rz, 'YXZ'); _q1.setFromEuler(_e); _q2.copy(_qm).multiply(_q1).multiply(RIG.rest[n].q); setWorldQuat(RIG.bones[n], _q2);
+}
+function rotateBoneWorld(bone, from, to) { _q1.setFromUnitVectors(from, to); bone.getWorldQuaternion(_q2); setWorldQuat(bone, _q1.multiply(_q2)); }
+function chainIK(a, b, c, T, pole) {         // two-bone IK, a=root joint, b=middle, c=end; pole = world direction the middle joint bends toward
+  const B = RIG.bones, A = B[a].getWorldPosition(new THREE.Vector3()), K = B[b].getWorldPosition(new THREE.Vector3()), C = B[c].getWorldPosition(new THREE.Vector3());
+  const la = A.distanceTo(K), lb = K.distanceTo(C);
+  const AT = new THREE.Vector3().subVectors(T, A); let d = clamp(AT.length(), Math.abs(la - lb) + 1e-3, (la + lb) * 0.999); AT.normalize();
+  const pl = pole.clone().addScaledVector(AT, -pole.dot(AT)).normalize();
+  const kx = (la * la - lb * lb + d * d) / (2 * d);
+  const Kn = A.clone().addScaledVector(AT, kx).addScaledVector(pl, Math.sqrt(Math.max(0, la * la - kx * kx)));
+  rotateBoneWorld(B[a], K.clone().sub(A).normalize(), Kn.clone().sub(A).normalize());
+  const K2 = B[b].getWorldPosition(new THREE.Vector3()), C2 = B[c].getWorldPosition(new THREE.Vector3());
+  rotateBoneWorld(B[b], C2.sub(K2).normalize(), T.clone().sub(K2).normalize());
+}
+const toWorldM = v => model.localToWorld(v);        // model space -> world
+function rigPose(dt) {
+  if (!RIG.ok || !model || window.__rigOff) return;
+  const mode = P.mode, B = RIG.bones, R = RIG.rest;
+  if (mode === 'walk' || mode === 'bail' || done) { RIG.c = RIG.cv = 0; return; }
+  playerG.updateMatrixWorld(true); model.getWorldQuaternion(_qm);
+  const air = mode === 'air';
+  const pushing = mode === 'ground' && current === 'Push' && actions.Push && actions.Push.isRunning();
+  // ---- crouch spring: 0 = tall riding stance, 1 = deep squat ----
+  const flickDown = mouseG.ph === 'down' || padG.ph === 'down' || keys.has('Space');
+  let tgt = 0.25, k = 90, damp = 13;
+  if (mode === 'ground') tgt = flickDown ? 1.0 : P.manual ? 0.3 : P.slide ? 0.75 : pushing ? 0.45 : 0.25 + Math.min(0.15, P.s * 0.012);
+  else if (air) {
+    const t = P.air;
+    if (t < 0.08 && !P.vert) { tgt = -0.2; k = 520; damp = 24; }            // explode: legs snap straight on the pop
+    else if (P.trick || P.grab > 0) { tgt = 1.1; k = 170; }                  // knees up, board turns under the feet
+    else if (P.vy > -2.0) { tgt = 0.9; k = 140; }                            // tuck at the top
+    else { tgt = 0.35; k = 75; }                                             // legs reach for the ground
+  } else if (mode === 'grind' || mode === 'wall') tgt = 0.6;
+  RIG.cv += (k * (tgt - RIG.c) - damp * RIG.cv) * dt; RIG.c = clamp(RIG.c + RIG.cv * dt, -0.3, 1.35);
+  const c = RIG.c, cp = Math.max(0, c);
+  // turning lean and where the head looks
+  const turn = clamp((P.visYaw - (RIG.lastYaw ?? P.visYaw)) / Math.max(dt, 1e-3), -3, 3); RIG.lastYaw = P.visYaw;
+  RIG.lean += (turn * (P.fakie ? -1 : 1) - RIG.lean) * Math.min(1, dt * 6);
+  // ---- ollie board: tail snaps (nose up), front foot levels it ----
+  if (air && !P.trick && !P.bflip && P.grab <= 0 && !P.vert) {
+    const t = P.air, s = t < 0.06 ? t / 0.06 : Math.max(0, 1 - (t - 0.06) / 0.24), ang = -0.55 * s * s * (3 - 2 * s);
+    boardPivot.rotation.x += ang; boardPivot.position.y += Math.sin(-ang) * 0.27;
+  }
+  const lift = air ? cp * 0.3 : 0;                    // in the air the board comes up to the body
+  boardPivot.position.y += lift; boardPivot.updateMatrixWorld(true);
+  // ---- hips ----
+  const fakie = P.fakie ? -1 : 1;
+  const hipsY = R.hips.p.y - 0.07 - c * 0.3 + lift * 0.8;
+  const hp = toWorldM(new THREE.Vector3(R.hips.p.x - cp * 0.04, hipsY, R.hips.p.z - cp * 0.06));
+  B.hips.position.copy(B.hips.parent.worldToLocal(hp)); B.hips.updateMatrixWorld(true);
+  // model space: character faces +Z, travel (nose) is +X, up +Y
+  poseBone('hips', cp * 0.35, 0.25 * fakie, RIG.lean * 0.12);
+  poseBone('spine', cp * 0.3 + 0.05, 0.3 * fakie, RIG.lean * 0.1);
+  poseBone('chest', cp * 0.22 + 0.06, 0.45 * fakie, RIG.lean * 0.08);
+  poseBone('neck', -cp * 0.2, 0.75 * fakie, 0);
+  poseBone('head', -cp * 0.25 - 0.05, 1.2 * fakie + clamp(RIG.lean * 0.15, -0.3, 0.3), 0);
+  // ---- feet: front foot over the front bolts, back foot on the tail ----
+  const ft = (frontish, sideX) => new THREE.Vector3(sideX, RIG.ankle + 0.0125, frontish);
+  const tFront = ft(0.17, 0.01), tBack = ft(-0.23, -0.0);
+  const kneePole = new THREE.Vector3(0, 0, 1).applyQuaternion(_qm);
+  for (const [s, local] of [['L', tFront], ['R', tBack]]) {
+    let T;
+    if (P.trick) { T = local.clone(); T.y += 0.12; riderG.localToWorld(T); }     // flip: feet hover where the deck was
+    else if (s === 'R' && pushing) {                                            // push stroke: foot down beside the board, sweep back, return to the tail
+      const p = actions.Push.time / actions.Push.getClip().duration, g = -0.09 - 0.0125 + RIG.ankle - 0.02;
+      let x = -0.17, y = g, z;
+      if (p < 0.2) { const u = p / 0.2; z = -0.23 + u * 0.33; y = RIG.ankle + 0.0125 + Math.sin(u * Math.PI) * 0.06 + (g - RIG.ankle) * u; x = -0.17 * u; }
+      else if (p < 0.65) { const u = (p - 0.2) / 0.45; z = 0.1 - u * 0.55; }
+      else { const u = (p - 0.65) / 0.35; z = -0.45 + u * 0.22; y = g + (RIG.ankle + 0.0125 - g) * u + Math.sin(u * Math.PI) * 0.1; x = -0.17 * (1 - u); }
+      T = boardPivot.localToWorld(new THREE.Vector3(x, y, z));
+    } else T = boardPivot.localToWorld(local.clone());
+    const pole = kneePole.clone().add(new THREE.Vector3(s === 'L' ? 0.4 : -0.4, 0, 0).applyQuaternion(_qm));
+    chainIK('thigh' + s, 'shin' + s, 'foot' + s, T, pole);
+    if (!P.trick && !(s === 'R' && pushing)) {          // sole flat on the grip, toes turned a little toward the nose
+      boardPivot.getWorldQuaternion(_q2); riderG.getWorldQuaternion(_q1); _q2.multiply(_q1.invert()).multiply(_qm);
+      _q1.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (s === 'L' ? 0.3 : 0.12) * fakie); _q2.multiply(_q1).multiply(R['foot' + s].q);
+      setWorldQuat(B['foot' + s], _q2);
+    }
+  }
+  // ---- arms: balance. front arm toward the nose, back arm toward the tail ----
+  if (!(air && P.grab > 0)) {
+    const hm = R.hips.p, spread = air ? 0.55 : 0.36 + cp * 0.06, high = air ? 0.35 + cp * 0.1 : 0.02 + cp * 0.12;
+    const sway = Math.sin(performance.now() / 600) * 0.03;
+    const hands = { L: new THREE.Vector3(hm.x + spread, hipsY + high + sway, hm.z + 0.12 + cp * 0.18), R: new THREE.Vector3(hm.x - spread, hipsY + high - 0.06 - sway, hm.z + 0.02 + cp * 0.1) };
+    const elbowPole = new THREE.Vector3(0, -0.6, -1).applyQuaternion(_qm);
+    for (const s of ['L', 'R']) { chainIK('upper_arm' + s, 'forearm' + s, 'hand' + s, toWorldM(hands[s]), elbowPole); }
+  }
+}
 const MODEL_URL = IS_LOCAL ? 'tuty_skate.glb' : '/_blob/9c7d9b372113b7a40fcfa15378e561ec';
 new GLTFLoader().load(MODEL_URL, gltf => {
   model = gltf.scene; model.rotation.y = -Math.PI / 2;   // stand sideways on the board, left foot forward
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-  riderG.add(model);
+  riderG.add(model); rigInit(model);
   mixer = new THREE.AnimationMixer(model);
   const clips = {}; for (const c of gltf.animations) clips[c.name] = c;
   // Mixamo has no grab / grind / manual / slide moves: reuse the closest pose under the game's names
@@ -1127,6 +1313,7 @@ function endGrab() { if (P.grab > 0.25) { const tw = P.grab > 0.8, G2 = GRABS[P.
 const LOG = [];
 function land() {
   rumble(0.35, 0.5, 90);
+  RIG.cv += 2.5 + Math.min(6, Math.max(0, -P.vy) * 0.7); camShake = Math.min(0.5, 0.12 + Math.max(0, -P.vy) * 0.03);   // legs absorb the landing
   LOG.push(`land vert=${!!P.vert} air=${P.air.toFixed(2)} vy=${P.vy.toFixed(1)} yaw=${P.bodyYaw.toFixed(2)}`); if (LOG.length > 40) LOG.shift();
   if (P.trick && P.trick.t / P.trick.dur < 0.82) { bailNow('הקרש לא הסתובב עד הסוף!'); return; }
   if (P.trick) trickDone();
@@ -1293,6 +1480,7 @@ function setMap(id) {
   hemi.color.set(neo ? 0x9f8cff : 0xe6f4ff); hemi.groundColor.set(neo ? 0x2a1640 : 0x8a7a66); hemi.intensity = neo ? 1.25 : 1.35;
   sun.color.set(neo ? 0xb8c8ff : 0xfff0d8); sun.intensity = neo ? 0.9 : 2.6;
   renderer.toneMappingExposure = neo ? 1.0 : 1.05;
+  bloom.strength = neo ? 0.6 : 0.15; bloom.threshold = neo ? 0.7 : 0.92; bloom.radius = neo ? 0.6 : 0.5; scene.environmentIntensity = neo ? 0.25 : 0.45;
   camera.far = neo ? 1600 : 420; camera.updateProjectionMatrix();
   spawnI = 0;
 }
@@ -1430,6 +1618,7 @@ function tick() {
       else play('Ride', 0.2);
     }
     mixer.update(dt);
+    rigPose(dt);
   }
   // wheels roll with the speed (wheel radius 2.7 cm), not while grinding or in the air
   if (boardWheels.length && (P.mode === 'ground')) { const a = (P.fakie ? -1 : 1) * P.s * dt / 0.027; for (const w of boardWheels) w.rotateZ(-a); }
@@ -1455,26 +1644,47 @@ function tick() {
   // camera: chase behind travel direction
   const travelYaw = P.mode === 'air' ? (Math.hypot(P.vx, P.vz) > 1 ? Math.atan2(P.vx, P.vz) : camYaw) : P.yaw;
   if (P.mode === 'walk') camYaw += (-(pad.rx || 0) * 2.2 + (P.s > 0.3 && dY > 0.3 ? wrap(P.yaw - camYaw) * 1.2 : 0)) * dt;   // right stick turns the camera
-  else if (!P.vert) camYaw += wrap(travelYaw - camYaw) * Math.min(1, dt * (P.mode === 'air' ? 1.2 : 2.6));
-  let dist = 4.4; const ch = 1.45;
-  const want = new THREE.Vector3(P.x - Math.sin(camYaw) * dist, Math.max(P.y * 0.6, 0) + ch, P.z - Math.cos(camYaw) * dist);
+  else if (!P.vert) camYaw += wrap(travelYaw - camYaw) * Math.min(1, dt * (P.mode === 'air' ? 1.2 : P.mode === 'grind' ? 4 : 2.6));
+  // the shot changes with what the rider is doing: low and close when cruising, lower when loading a pop,
+  // pulled back and up in the air, swung to the side of the rail on a grind, wide and high for a vert launch
+  { const m = P.mode, sp = m === 'air' ? Math.hypot(P.vx, P.vz) : P.s, load = mouseG.ph === 'down' || padG.ph === 'down' || keys.has('Space');
+    let d = 2.8 + clamp(sp, 0, 12) * 0.06, h = 1.05, side = 0, ly = 0.8, ahead = 0.6;
+    if (m === 'walk') { d = 4.2; h = 1.5; ahead = 0; }
+    else if (m === 'air') { d = P.vert ? 5.2 : 3.6; h = P.vert ? 2.0 : 1.35; ly = P.vert ? 0.4 : 0.6; ahead = P.vert ? 0 : 1.0; if (P.trick) { d -= 0.5; h -= 0.2; } }
+    else if (m === 'grind' || m === 'wall') { d = 2.9; h = 0.95; side = 0.55 * (CAM.sideSign || 1); ly = 0.7; }
+    else if (P.manual) { d = 2.5; h = 0.8; ly = 0.6; }
+    else if (load) { d = 2.5; h = 0.85; ly = 0.6; }
+    else if (P.slide) { d = 3.6; h = 1.0; side = 0.35; }
+    if (m !== 'grind' && m !== 'wall') CAM.sideSign = Math.sign(wrap(camYaw - P.visYaw)) || 1;
+    const kk = Math.min(1, dt * (m === 'air' ? 2.2 : 3.5));
+    CAM.d += (d - CAM.d) * kk; CAM.h += (h - CAM.h) * kk; CAM.side += (side - CAM.side) * kk; CAM.ly += (ly - CAM.ly) * kk; CAM.ahead += (ahead - CAM.ahead) * kk;
+  }
+  let dist = CAM.d; const ch = CAM.h, cy0 = camYaw + CAM.side;
+  const want = new THREE.Vector3(P.x - Math.sin(cy0) * dist, (MAPID === 'neo' || !P.vert ? P.y : Math.max(P.y * 0.6, 0)) + ch, P.z - Math.cos(cy0) * dist);
   if (MAPID === 'neo') {          // follow the rider's height and never sit inside a building
     want.y = P.y + ch + 0.4; let g = HneoRef(want.x, want.z, want.y - 1);
-    while (g >= BLOCK && dist > 1.2) { dist -= 0.4; want.x = P.x - Math.sin(camYaw) * dist; want.z = P.z - Math.cos(camYaw) * dist; g = HneoRef(want.x, want.z, want.y - 1); }
+    while (g >= BLOCK && dist > 1.2) { dist -= 0.4; want.x = P.x - Math.sin(cy0) * dist; want.z = P.z - Math.cos(cy0) * dist; g = HneoRef(want.x, want.z, want.y - 1); }
     if (g < BLOCK) want.y = Math.max(want.y, g + 0.9);
   } else {
     want.x = clamp(want.x, -XB - 3, XB + 3); want.z = clamp(want.z, ZMIN - 3, ZMAX + 3);
     want.y = Math.max(want.y, H(want.x, want.z) + 0.9);
   }
-  camPos.lerp(want, Math.min(1, dt * 5)); camera.position.copy(camPos);
-  look.set(P.x, P.y + 0.85, P.z); camera.lookAt(look); drawTrail(); drawHud(dt);
+  camPos.lerp(want, Math.min(1, dt * (P.mode === 'air' ? 6 : 9))); camera.position.copy(camPos);
+  // speed widens the lens a little; landings shake it
+  { const sp = P.mode === 'air' ? Math.hypot(P.vx, P.vz) : P.s, f = 62 + clamp(sp, 0, 12) * 1.0;
+    if (Math.abs(camera.fov - f) > 0.05) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
+  if (camShake > 0) { camShake = Math.max(0, camShake - dt * 1.6); const a = camShake * camShake * 0.25; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a; }
+  { const hv = P.mode === 'air' ? [P.vx, P.vz] : [Math.sin(P.yaw) * P.s, Math.cos(P.yaw) * P.s], hl = Math.hypot(hv[0], hv[1]) || 1, a = CAM.ahead * Math.min(1, hl / 6);
+    look.set(P.x + hv[0] / hl * a, P.y + CAM.ly, P.z + hv[1] / hl * a); }
+  if (window.__camDbg) { const o = window.__camDbg, cy = P.visYaw + o.a; camera.position.set(P.x + Math.sin(cy) * o.d, P.y + o.h, P.z + Math.cos(cy) * o.d); look.set(P.x, P.y + o.ly, P.z); }
+  camera.lookAt(look); drawTrail(); drawHud(dt);
   sun.position.set(P.x + 10, 22, P.z + 6); sun.target.position.set(P.x, 0, P.z);
 
-  renderer.render(scene, camera);
+  composer.render(dt);
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
-window.__skate = { LOG, P, get H() { return H; }, NEO, HneoRef, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys };
+window.__skate = { LOG, P, RIG, renderer, composer, get H() { return H; }, NEO, HneoRef, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys };
 }
 </script>
 </body>
