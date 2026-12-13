@@ -1569,7 +1569,17 @@ function tick() {
       for (const s of [-0.42, -0.3, 0.3, 0.42]) lift = Math.max(lift, Hs(s) - (P.y + s * sl) + 0.005);
       lift = clamp(lift, 0, 0.35);
     }
-    P.visPitch = P.visPitch === undefined ? pv : P.visPitch + wrap(pv - P.visPitch) * Math.min(1, dt * 20); if (P.mode === 'ground') pv = P.visPitch; else P.visPitch = pv;
+    // vert air (straight up off a quarter pipe or the bowl lip): the board stays standing along the wall,
+    // nose to the sky going up and tail first coming back down, so nothing pokes into the transition
+    if (P.mode === 'air' && P.vert) {
+      // below the coping the board runs along the wall; once clear of the lip the rider straightens up over it
+      const nx = P.vert.nx || 0, nz = P.vert.nz || 0, deck = H(P.x + nx * 0.8, P.z + nz * 0.8);
+      const above = deck > HOLE && deck < BLOCK ? P.y - deck : 1;
+      pv = (P.fakie ? 1 : -1) * (1.3 - 0.85 * clamp(above / 0.9, 0, 1));
+    }
+    if (P.visPitch === undefined) P.visPitch = pv;
+    P.visPitch += wrap(pv - P.visPitch) * Math.min(1, dt * (P.mode === 'air' && P.vert ? 12 : 20));
+    if (P.mode === 'ground' || (P.mode === 'air' && P.vert)) pv = P.visPitch; else P.visPitch = pv;
     P.visLift = (P.visLift || 0) + (lift - (P.visLift || 0)) * Math.min(1, dt * 25);
     playerG.position.y += P.visLift;
   }
