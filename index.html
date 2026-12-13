@@ -117,7 +117,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     </details>
     <p style="font-size:14px"><b>המפה:</b> מתחילים בפסגה של ההר, גולשים בכביש למטה (מדרגות עם מעקות, קפיצה גדולה, קירות בצדדים) ומגיעים לסקייטפארק. <b>R</b> / 🎮 Back / 📍 = לקפוץ לנקודה הבאה במפה.</p>
     <p style="font-size:14px">גריינד: נוחתים על מעקה או על קצה של לדג'. רמפה גדולה בצדדים: נוסעים אליה מהר וטסים למעלה.</p>
-    <div id="maps"><button type="button" class="mapb on" data-map="peak">🏔️ הר תותי</button><button type="button" class="mapb" data-map="neo">🌃 ניאו 2099</button></div>
+    <div id="maps"><button type="button" class="mapb on" data-map="neo">🌃 ניאו 2099</button></div>
     <div id="mapinfo"></div>
     <div class="bar"><i id="loadbar"></i></div>
     <div id="loadtxt">מכין את הקרש…</div>
@@ -1035,7 +1035,7 @@ function start() {
   $('start').hidden = true; $('end').hidden = true; play('Ride');
 }
 $('go').addEventListener('click', start); $('again').addEventListener('click', start);
-let chosenMap = 'peak', modelReady = false;
+let chosenMap = 'neo', modelReady = false;
 function updateGo() { $('go').disabled = !(modelReady && (chosenMap === 'peak' || NEO.state === 'ready')); }
 document.querySelectorAll('#maps .mapb').forEach(b => b.addEventListener('click', () => {
   chosenMap = b.dataset.map;
@@ -1728,6 +1728,9 @@ function tick() {
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
+// the mountain map was retired: the city is the only map, so start loading it right away
+for (const o of PEAK_OBJS) o.visible = false; scene.background.set(0x090519); scene.fog.color.set(0x1b0c38);   // no mountain behind the menu while the city loads
+document.querySelector('#maps .mapb[data-map="neo"]').click();
 window.__skate = { LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys };
 }
 </script>
