@@ -641,7 +641,7 @@ function makeBoard() {
 }
 const DECK_TOP = 0.103;
 const playerG = new THREE.Group(); playerG.rotation.order = 'YXZ'; scene.add(playerG);
-const _upT = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _qAlign = new THREE.Quaternion(), _qHead = new THREE.Quaternion(), _eHead = new THREE.Euler(0, 0, 0, 'YXZ');
+const _upT = new THREE.Vector3(), _Y = new THREE.Vector3(0, 1, 0), _X = new THREE.Vector3(1, 0, 0), _qAlign = new THREE.Quaternion(), _qHead = new THREE.Quaternion(), _eHead = new THREE.Euler(0, 0, 0, 'YXZ');
 const flipG = new THREE.Group(); flipG.position.y = 0.95; playerG.add(flipG);
 const flipIn = new THREE.Group(); flipIn.position.y = -0.95; flipG.add(flipIn);
 const boardPivot = new THREE.Group(); boardPivot.position.y = 0.09; boardPivot.rotation.order = 'YZX'; flipIn.add(boardPivot);
@@ -1020,7 +1020,7 @@ function lose(msg) { combo = { list: [], base: 0 }; drawCombo(); pop(msg, true);
 
 function reset() {
   const sp0 = MAPID === 'neo' ? NEO.spawns[0] : { x: 0, z: -48, yaw: 0, y: 0 };
-  Object.assign(P, { x: sp0.x, y: sp0.y || 0, z: sp0.z, yaw: sp0.yaw, s: 0, fakie: false, mode: 'ground', vx: 0, vy: 0, vz: 0, bodyYaw: 0, visYaw: 0, spin: 0, air: 0, vert: null, trick: null, grind: null, bail: 0, pushCd: 0, pitch: 0, bflip: null, grab: 0, manual: false, slide: false, wall: null, sroll: 0 });
+  Object.assign(P, { x: sp0.x, y: sp0.y || 0, z: sp0.z, yaw: sp0.yaw, s: 0, fakie: false, mode: 'ground', vx: 0, vy: 0, vz: 0, bodyYaw: 0, visYaw: 0, spin: 0, air: 0, vert: null, trick: null, grind: null, bail: 0, pushCd: 0, pitch: 0, bflip: null, grab: 0, manual: false, slide: false, wall: null, sroll: 0, perch: null, glue: 0, fromEdge: false });
   P.y = H(P.x, P.z); P.visYaw = P.bodyYaw = sp0.yaw;
   if (typeof camYaw !== 'undefined') camYaw = sp0.yaw;
 }
@@ -1073,6 +1073,7 @@ const dirOf = yaw => [Math.sin(yaw), Math.cos(yaw)];
 function slopeBack(x, z, yaw) { const [dx, dz] = dirOf(yaw), e = 0.08; return (H(x, z) - H(x - dx * e, z - dz * e)) / e; }
 
 function ollie(fromGrind) {
+  P.perch = null;
   const [dx, dz] = dirOf(P.yaw), t = fromGrind ? 0 : slopeBack(P.x, P.z, P.yaw), c = 1 / Math.sqrt(1 + t * t);
   if (P.fakie) P.pitch = -P.pitch;
   P.mode = 'air'; P.vx = dx * P.s * c; P.vz = dz * P.s * c; P.vy = Math.max(0, P.s * t * c) + 6.0;
@@ -1138,6 +1139,10 @@ function stepWall(dt, ollieKey) {
     if (ollieKey) { sPop(); playOnce('Ollie'); addTrick('Wallie', 150); }
   }
 }
+function crash(dx, dz) {
+  if (P.s > 3) { P.x -= dx * 0.45; P.z -= dz * 0.45; P.y = Math.max(P.y, H(P.x, P.z)); P.s = 0; P.manual = false; bailNow('התנגשת!'); }
+  else { P.s = 0; }
+}
 function bailNow(msg) {
   LOG.push('bail ' + (msg || ''));
   rumble(1, 1, 400);
@@ -1147,6 +1152,12 @@ function bailNow(msg) {
 
 function startManual() { P.manual = true; P.mT = 0; addTrick('Manual', 100); }
 function stepGround(dt, steer, push, brake) {
+  P.glue = Math.max(0, (P.glue || 0) - dt);
+  if (P.perch) {                       // board on the coping, tail hooked, waiting to drop in
+    P.perch.t += dt; P.s = 0;
+    if (push && P.perch.t > 0.3) { P.perch = null; P.glue = 1.0; P.s = 3.2; pop('Drop in!'); addTrick('Drop In', 150); }
+    else return;
+  }
   if (P.manual) {
     P.mT += dt; combo.base += 120 * dt; drawCombo();
     if (!manualHeld || P.s < 1.5 || P.mT > 6) { P.manual = false; if (P.mT > 6) pop('איבדת שיווי משקל'); bank(); }
@@ -1184,7 +1195,23 @@ function stepGround(dt, steer, push, brake) {
       }
     }
   }
-  if (nh - P.y > 0.25) { P.yaw += Math.PI; P.fakie = !P.fakie; P.s *= 0.3; pop('בום!', true); return; }
+  { // a wall, box or ledge side in front (not a curved transition): it stops you, at speed it throws you off
+    const stepL = Math.hypot(nx - P.x, nz - P.z) || 1e-3, ahead = H(P.x + dx * 0.35, P.z + dz * 0.35) - P.y;
+    if (nh - P.y > 0.25 || ((nh - P.y) / stepL > 1.8 && ahead > 0.15 && slopeBack(P.x, P.z, P.yaw) < 0.6)) {
+      // tilt of the surface the rider is on (sampled just behind, so the obstacle in front doesn't count)
+      const e = 0.15, bx = P.x - dx * 0.3, bz = P.z - dz * 0.3;
+      const gx = (H(bx + e, bz) - H(bx - e, bz)) / (2 * e), gz = (H(bx, bz + e) - H(bx, bz - e)) / (2 * e), gm = Math.hypot(gx, gz);
+      if (gm > 0.5 && gm < 40 && nh - P.y < 4 && P.s > 1.5) {    // already up a curved wall: it is the top of a transition, go vert
+        const ux = gx / gm, uz = gz / gm, tx = -uz, tz = ux, vt = (dx * tx + dz * tz) * P.s, vu = Math.max(0.3, dx * ux + dz * uz);
+        if (P.fakie) P.pitch = -P.pitch;
+        P.mode = 'air'; P.vert = { nx: ux, nz: uz }; P.vx = tx * vt * 0.15; P.vz = tz * vt * 0.15; P.vy = Math.min(14, P.s * vu * 0.92 + 1.0);
+        P.bodyYaw = Math.atan2(ux, uz) + (P.fakie ? Math.PI : 0); P.spin = 0; P.air = 0; P.trick = null; P.y += 0.05;
+        return;
+      }
+      if (gm >= 0.5 && gm < 40) { P.yaw += Math.PI; P.fakie = !P.fakie; P.s *= 0.5; return; }   // too slow to go up: roll back down
+      crash(dx, dz); return;
+    }
+  }
   { // bowl lip: launch straight up and come back in
     const r = MAPID === 'peak' ? Math.hypot(nx - BOWL.x, nz - BOWL.z) : 1e9;
     if (r > BOWL.R - 0.3 && r < BOWL.R + 0.05) {
@@ -1207,9 +1234,11 @@ function stepGround(dt, steer, push, brake) {
     P.bodyYaw = (q.dir > 0 ? 0 : Math.PI) + (P.fakie ? Math.PI : 0); P.spin = 0; P.air = 0; P.trick = null;
     return;
   }
-  if (nh < P.y + vyG * dt - 0.12) {
+  // over a lip / convex edge the ground drops away faster than gravity can pull you down: you fly, you are not glued
+  // to the surface (only a drop-in from the coping keeps the wheels on the wall for the first second)
+  if (nh < P.y + vyG * dt - 0.5 * G * dt * dt - (P.glue > 0 ? 0.6 : 0.006)) {
     if (P.fakie) P.pitch = -P.pitch;
-    P.mode = 'air'; P.vx = dx * hs; P.vz = dz * hs; P.vy = Math.max(0, vyG); P.x = nx; P.z = nz;
+    P.mode = 'air'; P.vx = dx * hs; P.vz = dz * hs; P.vy = vyG; P.x = nx; P.z = nz; P.fromEdge = true;
     P.bodyYaw = P.yaw + (P.fakie ? Math.PI : 0); P.spin = 0; P.air = 0; P.vert = null; P.trick = null;
     return;
   }
@@ -1222,11 +1251,33 @@ function stepGround(dt, steer, push, brake) {
   }
 }
 
+function findDropIn() {             // a ramp / bowl wall going down right next to where you stand
+  const h0 = H(P.x, P.z); let best = null;
+  for (let k = 0; k < 32; k++) {
+    const a = k / 32 * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
+    for (let r = 0.2; r <= 1.8; r += 0.1) {
+      const hA = H(P.x + dx * r, P.z + dz * r);
+      if (hA >= BLOCK || hA - h0 > 0.08) break;
+      if (h0 - hA > 0.08) {
+        const hB = H(P.x + dx * (r + 0.4), P.z + dz * (r + 0.4)), hC = H(P.x + dx * (r + 1.2), P.z + dz * (r + 1.2)), drop = h0 - hC;
+        if (drop > 0.8 && hC > HOLE + 1 && h0 - hB < drop * 0.85) {
+          const score = drop * 0.3 - r + Math.cos(wrap(a - P.yaw)) * 0.8;
+          if (!best || score > best.score) best = { score, a, x: P.x + dx * (r - 0.12), z: P.z + dz * (r - 0.12) };
+        }
+        break;
+      }
+    }
+  }
+  return best;
+}
 function toggleWalk() {
-  if (P.mode === 'walk') { P.mode = 'ground'; P.s = 0; P.fakie = false; P.pitch = 0; sLand(); pop('🛹 על הקרש'); return; }
+  if (P.mode === 'walk') {
+    const d = findDropIn();
+    if (d) { P.mode = 'ground'; P.x = d.x; P.z = d.z; P.y = H(P.x, P.z); P.yaw = P.visYaw = d.a; P.s = 0; P.fakie = false; P.pitch = 0; P.perch = { t: 0 }; sLand(); pop('🛹 ↑ = דרופ-אין'); return; }
+ P.mode = 'ground'; P.perch = null; P.s = 0; P.fakie = false; P.pitch = 0; sLand(); pop('🛹 על הקרש'); return; }
   if (P.mode !== 'ground') return;
   if (P.manual) { P.manual = false; bank(); } else bank();
-  P.mode = 'walk'; P.s = 0; P.slide = false; P.fakie = false; P.yaw = P.yaw; P.pitch = 0; pop('🚶 הולכים ברגל');
+  P.mode = 'walk'; P.perch = null; P.s = 0; P.slide = false; P.fakie = false; P.yaw = P.yaw; P.pitch = 0; pop('🚶 הולכים ברגל');
 }
 function stepWalk(dt, dX, dY, run) {
   // camera-relative: up = away from the camera
@@ -1297,6 +1348,7 @@ function stepAir(dt, steer) {
   if (P.mode === 'air' && tryGrind()) return;
   const nh = H(nx, nz);
   if (ny <= nh) {
+    if (nh - ny > 0.45 && !P.vert && Math.hypot(P.vx, P.vz) > 3) { const hv = Math.hypot(P.vx, P.vz); P.x -= P.vx / hv * 0.45; P.z -= P.vz / hv * 0.45; P.y = Math.max(ny, H(P.x, P.z)); P.vx = P.vz = 0; P.vy = Math.min(P.vy, 0); P.mode = 'ground'; P.s = 0; P.trick = null; P.bflip = null; bailNow('התנגשת!'); return; }
     if (nh - ny > 0.45 && !P.vert) { P.vx = -P.vx * 0.4; P.vz = -P.vz * 0.4; P.x -= P.vx * dt * 2; P.z -= P.vz * dt * 2; P.y = Math.max(ny, H(P.x, P.z)); if (P.y <= H(P.x, P.z)) land(); return; }
     P.y = nh; land();
   }
@@ -1318,6 +1370,13 @@ function flipDone() { addTrick(P.bflip.dir < 0 ? 'Backflip' : 'Frontflip', 1200)
 function endGrab() { if (P.grab > 0.25) { const tw = P.grab > 0.8, G2 = GRABS[P.grabType] || GRABS.indy; addTrick((tw ? 'Tweaked ' : '') + G2.n, 150 + Math.round(P.grab * 400) + (tw ? 200 : 0)); } P.grab = 0; }
 const LOG = [];
 function land() {
+  if (P.fromEdge && P.air < 0.25 && !P.trick && !P.bflip && !(P.grab > 0) && !P.vert) {
+    const hs = Math.hypot(P.vx, P.vz), t = slopeBack(P.x, P.z, P.yaw), c = 1 / Math.sqrt(1 + t * t);
+    P.s = hs + Math.max(0, -P.vy) * Math.max(0, -t * c) * 0.9; P.mode = 'ground'; P.fromEdge = false; P.spin = 0;
+    if (P.fakie) P.pitch = -P.pitch;
+    return;
+  }
+  P.fromEdge = false;
   rumble(0.35, 0.5, 90);
   RIG.cv += 2.5 + Math.min(6, Math.max(0, -P.vy) * 0.7); camShake = Math.min(0.5, 0.12 + Math.max(0, -P.vy) * 0.03);   // legs absorb the landing
   LOG.push(`land vert=${!!P.vert} air=${P.air.toFixed(2)} vy=${P.vy.toFixed(1)} yaw=${P.bodyYaw.toFixed(2)}`); if (LOG.length > 40) LOG.shift();
@@ -1518,7 +1577,7 @@ function tick() {
   const fellOff = running && MAPID === 'neo' && P.y < -25;
   if (running && (pressed.has('KeyR') || fellOff) && P.mode !== 'bail') {
     if (!fellOff) spawnI = (spawnI + 1) % SPAWNS.length; const sp = SPAWNS[spawnI];
-    Object.assign(P, { x: sp.x, y: sp.y || 0, z: sp.z, yaw: sp.yaw, s: 0, mode: 'ground', fakie: false, trick: null, bflip: null, grind: null, grab: 0, manual: false, vert: null });
+    Object.assign(P, { x: sp.x, y: sp.y || 0, z: sp.z, yaw: sp.yaw, s: 0, mode: 'ground', fakie: false, trick: null, bflip: null, grind: null, grab: 0, manual: false, vert: null, perch: null, glue: 0, fromEdge: false });
     P.y = H(P.x, P.z); P.visYaw = sp.yaw; camYaw = sp.yaw; camPos.set(P.x, P.y + 2, P.z - 5); combo = { list: [], base: 0 }; drawCombo(); pop('📍 ' + sp.n);
   }
   let dX = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0) + (stick.id !== null ? stick.x : 0) + (gpIn.dx || 0);
@@ -1541,7 +1600,10 @@ function tick() {
     else if (P.mode === 'ground') {
       if (ollieKey && i === 0) { ollie(false); continue; }
       stepGround(h, steer, push && i === 0, brake);
-    } else if (P.mode === 'air') stepAir(h, steer);
+    } else if (P.mode === 'air') {
+      if (ollieKey && i === 0 && P.fromEdge && P.air < 0.15 && !P.trick && !P.vert) { P.mode = 'ground'; P.s = Math.hypot(P.vx, P.vz); P.fromEdge = false; ollie(false); continue; }
+      stepAir(h, steer);
+    }
     else if (P.mode === 'grind') { stepGrind(h, ollieKey && i === 0); }
     else if (P.mode === 'wall') { stepWall(h, ollieKey && i === 0); }
     else if (P.mode === 'bail') {
@@ -1608,6 +1670,7 @@ function tick() {
     _qAlign.setFromUnitVectors(_Y, P.upN);
     _eHead.set(0, P.visYaw, P.roll, 'YXZ');
     playerG.quaternion.copy(_qAlign).multiply(_qHead.setFromEuler(_eHead));
+    if (P.perch) playerG.quaternion.multiply(_qHead.setFromAxisAngle(_X, 0.32));
     P.sroll = 0;
   } else {
     if (P.upN) P.upN.set(0, 1, 0);
