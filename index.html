@@ -1485,7 +1485,7 @@ function setMap(id) {
   hemi.color.set(neo ? 0x9f8cff : 0xe6f4ff); hemi.groundColor.set(neo ? 0x2a1640 : 0x8a7a66); hemi.intensity = neo ? 1.25 : 1.35;
   sun.color.set(neo ? 0xb8c8ff : 0xfff0d8); sun.intensity = neo ? 0.9 : 2.6;
   renderer.toneMappingExposure = neo ? 1.0 : 1.05;
-  bloom.strength = neo ? 0.6 : 0.15; bloom.threshold = neo ? 0.7 : 0.92; bloom.radius = neo ? 0.6 : 0.5; scene.environmentIntensity = neo ? 0.25 : 0.45;
+  bloom.strength = neo ? 0.32 : 0.15; bloom.threshold = neo ? 0.88 : 0.92; bloom.radius = neo ? 0.45 : 0.5; scene.environmentIntensity = neo ? 0.25 : 0.45;
   camera.far = neo ? 1600 : 420; camera.updateProjectionMatrix();
   spawnI = 0;
 }
@@ -1690,10 +1690,18 @@ function tick() {
   }
   camPos.lerp(want, Math.min(1, dt * (P.mode === 'air' ? 6 : 9)));
   { // never inside the concrete: keep the lens above the surface under it and above the ground between it and the rider
-    const surf = (x, z) => { const g = MAPID === 'neo' ? HneoRef(x, z, camPos.y) : H(x, z); return g >= BLOCK || g <= HOLE ? -1e9 : g; };
-    let floor = surf(camPos.x, camPos.z) + 0.45;
-    for (const f of [0.25, 0.5, 0.75]) { const g = surf(camPos.x + (P.x - camPos.x) * f, camPos.z + (P.z - camPos.z) * f); if (g > -1e8) floor = Math.max(floor, g + 0.35); }
+    // probe from the rider's height, not the lens height: a lens that has slipped under a ramp deck or a drop-in
+    // must still see that deck as the surface to stay above
+    const ref = Math.max(camPos.y, P.y + 1.2) + 0.3;
+    const surf = (x, z) => { const g = MAPID === 'neo' ? HneoRef(x, z, ref) : H(x, z); return g >= BLOCK || g <= HOLE ? -1e9 : g; };
+    const floor = surf(camPos.x, camPos.z) + 0.45;
     if (camPos.y < floor) camPos.y = floor;
+    // a lip or deck between the lens and the rider hides him: slide the lens toward him until the view is clear
+    const hy = P.y + 0.9;
+    for (const f of [0.2, 0.4, 0.6, 0.8]) {
+      const x = camPos.x + (P.x - camPos.x) * f, z = camPos.z + (P.z - camPos.z) * f, lineY = camPos.y + (hy - camPos.y) * f, g = surf(x, z);
+      if (g > -1e8 && g + 0.15 > lineY) { camPos.lerp(new THREE.Vector3(P.x, Math.max(hy + 0.4, g + 0.5), P.z), Math.min(0.85, f + 0.15)); }
+    }
   }
   camera.position.copy(camPos);
   // speed widens the lens a little; landings shake it
