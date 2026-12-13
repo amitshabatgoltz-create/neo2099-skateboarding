@@ -706,7 +706,12 @@ function chainIK(a, b, c, T, pole) {         // two-bone IK, a=root joint, b=mid
   const K2 = B[b].getWorldPosition(new THREE.Vector3()), C2 = B[c].getWorldPosition(new THREE.Vector3());
   rotateBoneWorld(B[b], C2.sub(K2).normalize(), T.clone().sub(K2).normalize());
 }
-const toWorldM = v => model.localToWorld(v);        // model space -> world
+const toWorldM = v => model.localToWorld(v);
+// push stroke keys in board space: [phase, x (toe side is -x), y (D deck / G ground), z (nose +), foot yaw]
+const PUSHK = (D, G) => [
+  [0.00, 0.00, D, -0.23, 0.12], [0.10, -0.03, D + 0.10, -0.14, 0.5], [0.19, -0.21, D + 0.07, -0.02, 1.1],
+  [0.27, -0.27, G + 0.03, 0.06, 1.45], [0.33, -0.27, G, 0.04, 1.45], [0.66, -0.27, G, -0.52, 1.45],
+  [0.80, -0.22, D + 0.17, -0.44, 0.9], [0.93, -0.02, D + 0.09, -0.26, 0.25], [1.00, 0.00, D, -0.23, 0.12]];        // model space -> world
 function rigPose(dt) {
   if (!RIG.ok || !model || window.__rigOff) return;
   const mode = P.mode, B = RIG.bones, R = RIG.rest;
@@ -755,19 +760,19 @@ function rigPose(dt) {
   for (const [s, local] of [['L', tFront], ['R', tBack]]) {
     let T;
     if (P.trick) { T = local.clone(); T.y += 0.12; riderG.localToWorld(T); }     // flip: feet hover where the deck was
-    else if (s === 'R' && pushing) {                                            // push stroke: foot down beside the board, sweep back, return to the tail
-      const p = actions.Push.time / actions.Push.getClip().duration, g = -0.09 - 0.0125 + RIG.ankle - 0.02;
-      let x = -0.17, y = g, z;
-      if (p < 0.2) { const u = p / 0.2; z = -0.23 + u * 0.33; y = RIG.ankle + 0.0125 + Math.sin(u * Math.PI) * 0.06 + (g - RIG.ankle) * u; x = -0.17 * u; }
-      else if (p < 0.65) { const u = (p - 0.2) / 0.45; z = 0.1 - u * 0.55; }
-      else { const u = (p - 0.65) / 0.35; z = -0.45 + u * 0.22; y = g + (RIG.ankle + 0.0125 - g) * u + Math.sin(u * Math.PI) * 0.1; x = -0.17 * (1 - u); }
-      T = boardPivot.localToWorld(new THREE.Vector3(x, y, z));
+    else if (s === 'R' && pushing) {          // push stroke: lift off the tail, step out past the toe edge, plant, sweep back, lift high, back over the tail
+      const p = clamp(actions.Push.time / actions.Push.getClip().duration, 0, 1), D = RIG.ankle + 0.0125, G = RIG.ankle - 0.09 + 0.004;
+      const K = PUSHK(D, G); let i = 1; while (i < K.length - 1 && K[i][0] < p) i++;
+      const a = K[i - 1], b = K[i], u = clamp((p - a[0]) / (b[0] - a[0]), 0, 1), e = u * u * (3 - 2 * u);
+      T = boardPivot.localToWorld(new THREE.Vector3(a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e));
+      RIG.pushYaw = a[4] + (b[4] - a[4]) * e;
     } else T = boardPivot.localToWorld(local.clone());
     const pole = kneePole.clone().add(new THREE.Vector3(s === 'L' ? 0.4 : -0.4, 0, 0).applyQuaternion(_qm));
     chainIK('thigh' + s, 'shin' + s, 'foot' + s, T, pole);
-    if (!P.trick && !(s === 'R' && pushing)) {          // sole flat on the grip, toes turned a little toward the nose
+    if (!P.trick) {          // sole flat on the grip (or the ground while pushing), toes turned toward the nose
+      const yaw = s === 'R' && pushing ? RIG.pushYaw : s === 'L' && pushing ? 0.85 : s === 'L' ? 0.3 : 0.12;
       boardPivot.getWorldQuaternion(_q2); riderG.getWorldQuaternion(_q1); _q2.multiply(_q1.invert()).multiply(_qm);
-      _q1.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (s === 'L' ? 0.3 : 0.12) * fakie); _q2.multiply(_q1).multiply(R['foot' + s].q);
+      _q1.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw * fakie); _q2.multiply(_q1).multiply(R['foot' + s].q);
       setWorldQuat(B['foot' + s], _q2);
     }
   }
@@ -1553,7 +1558,21 @@ function tick() {
   const body = P.mode === 'ground' || P.mode === 'walk' || P.mode === 'grind' || P.mode === 'wall' ? P.yaw + (P.fakie ? Math.PI : 0) : P.bodyYaw;
   P.visYaw += wrap(body - P.visYaw) * Math.min(1, dt * (P.mode === 'air' ? (P.vert ? 5 : 30) : 12));
   playerG.position.set(P.x, P.y, P.z);
-  const pv = P.fakie && P.mode === 'ground' ? -P.pitch : P.pitch;
+  let pv = P.fakie && P.mode === 'ground' ? -P.pitch : P.pitch;
+  { // on curved transitions the wheels touch, not the middle of the deck: take the pitch from the two trucks and
+    // raise the board until neither the nose nor the tail cuts into the surface
+    let lift = 0;
+    if (P.mode === 'ground') {
+      const [dx, dz] = dirOf(P.visYaw), Hs = s => H(P.x + dx * s, P.z + dz * s), hf = Hs(0.22), hb = Hs(-0.22);
+      const sl = (hf - hb) / 0.44; pv = -Math.atan(sl);
+      const base = (hf + hb) / 2; lift = base - P.y;
+      for (const s of [-0.42, -0.3, 0.3, 0.42]) lift = Math.max(lift, Hs(s) - (P.y + s * sl) + 0.005);
+      lift = clamp(lift, 0, 0.35);
+    }
+    P.visPitch = P.visPitch === undefined ? pv : P.visPitch + wrap(pv - P.visPitch) * Math.min(1, dt * 20); if (P.mode === 'ground') pv = P.visPitch; else P.visPitch = pv;
+    P.visLift = (P.visLift || 0) + (lift - (P.visLift || 0)) * Math.min(1, dt * 25);
+    playerG.position.y += P.visLift;
+  }
   P.roll += ((P.mode === 'ground' ? steer * 0.18 * Math.min(1, P.s / 5) : 0) - P.roll) * Math.min(1, dt * 6);
   { // lie flat on the surface: roll to match the sideways slope; on a wall, stand the board up against it
     let target = 0;
@@ -1669,7 +1688,14 @@ function tick() {
     want.x = clamp(want.x, -XB - 3, XB + 3); want.z = clamp(want.z, ZMIN - 3, ZMAX + 3);
     want.y = Math.max(want.y, H(want.x, want.z) + 0.9);
   }
-  camPos.lerp(want, Math.min(1, dt * (P.mode === 'air' ? 6 : 9))); camera.position.copy(camPos);
+  camPos.lerp(want, Math.min(1, dt * (P.mode === 'air' ? 6 : 9)));
+  { // never inside the concrete: keep the lens above the surface under it and above the ground between it and the rider
+    const surf = (x, z) => { const g = MAPID === 'neo' ? HneoRef(x, z, camPos.y) : H(x, z); return g >= BLOCK || g <= HOLE ? -1e9 : g; };
+    let floor = surf(camPos.x, camPos.z) + 0.45;
+    for (const f of [0.25, 0.5, 0.75]) { const g = surf(camPos.x + (P.x - camPos.x) * f, camPos.z + (P.z - camPos.z) * f); if (g > -1e8) floor = Math.max(floor, g + 0.35); }
+    if (camPos.y < floor) camPos.y = floor;
+  }
+  camera.position.copy(camPos);
   // speed widens the lens a little; landings shake it
   { const sp = P.mode === 'air' ? Math.hypot(P.vx, P.vz) : P.s, f = 62 + clamp(sp, 0, 12) * 1.0;
     if (Math.abs(camera.fov - f) > 0.05) { camera.fov += (f - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); } }
@@ -1684,7 +1710,7 @@ function tick() {
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
-window.__skate = { LOG, P, RIG, renderer, composer, get H() { return H; }, NEO, HneoRef, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys };
+window.__skate = { LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys };
 }
 </script>
 </body>
