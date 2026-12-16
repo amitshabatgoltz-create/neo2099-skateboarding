@@ -896,7 +896,8 @@ function rigPose(dt) {
   else if (air) {
     const t = P.air;
     if (t < 0.08 && !P.vert) { tgt = -0.2; k = 520; damp = 24; }            // explode: legs snap straight on the pop
-    else if (P.trick || P.grab > 0) { tgt = 1.1; k = 170; }                  // knees up, board turns under the feet
+    else if (P.grab > 0) { tgt = 1.3; k = 200; }                             // grab: knees right up to the chest
+    else if (P.trick) { tgt = 1.1; k = 170; }                  // knees up, board turns under the feet
     else if (P.vy > -2.0) { tgt = 0.9; k = 140; }                            // tuck at the top
     else { tgt = 0.35; k = 75; }                                             // legs reach for the ground
   } else if (mode === 'grind' || mode === 'wall') tgt = 0.6;
@@ -924,8 +925,11 @@ function rigPose(dt) {
     const t = P.air, s = t < 0.06 ? t / 0.06 : Math.max(0, 1 - (t - 0.06) / 0.24), ang = -0.55 * s * s * (3 - 2 * s);
     boardPivot.rotation.x += ang; boardPivot.position.y += Math.sin(-ang) * 0.27;
   }
-  const lift = air ? cp * 0.3 : 0;                    // in the air the board comes up to the body
-  boardPivot.position.y += lift; boardPivot.updateMatrixWorld(true);
+  const gw = air && P.grab > 0 ? Math.min(1, P.grab * 7) : 0;      // grab weight (0..1)
+  RIG.gw = gw;
+  const gx = gw * ((GRAB_HAND[P.grabType] || GRAB_HAND.indy).up || 0);   // side grabs pull the board higher and fold the body more
+  const lift = air ? cp * 0.3 + gw * 0.08 : 0;                    // in the air the board comes up to the body
+  boardPivot.position.y += lift + gx * 0.2; boardPivot.updateMatrixWorld(true);   // only the board comes up: knees fold, hand reaches it
   // ---- hips ----
   const fakie = P.fakie ? -1 : 1;
   const hipsY = R.hips.p.y - 0.07 - c * 0.3 + lift * 0.8 + buzz;
@@ -937,8 +941,8 @@ function rigPose(dt) {
   // toe-side carve = lean over the toes, heel-side carve = sit back over the heels
   const bendA = az * 0.7;
   poseBone('hips', cp * 0.35 + bendA * 0.4, 0.25 * fakie, RIG.lean * 0.12);
-  poseBone('spine', cp * 0.3 + 0.05 + bendA * 0.35, 0.3 * fakie, RIG.lean * 0.1);
-  poseBone('chest', cp * 0.22 + 0.06 + bendA * 0.25, 0.45 * fakie + az * 0.15 * fakie, RIG.lean * 0.08);
+  poseBone('spine', cp * 0.3 + 0.05 + bendA * 0.35 + gw * 0.35 + gx * 0.25, 0.3 * fakie, RIG.lean * 0.1);
+  poseBone('chest', cp * 0.22 + 0.06 + bendA * 0.25 + gw * 0.3, 0.45 * fakie + az * 0.15 * fakie, RIG.lean * 0.08);
   poseBone('neck', -cp * 0.2 - bendA * 0.3, 0.75 * fakie, 0);
   // head: keeps the eyes level, looks into the turn, and in the air looks down to spot the landing
   const spot = air && P.vy < 0 && !P.vert ? clamp(-P.vy * 0.04, 0, 0.35) : 0;
@@ -986,7 +990,17 @@ function rigPose(dt) {
     }
   }
   // ---- arms: balance. front arm toward the nose, back arm toward the tail ----
-  if (!(air && P.grab > 0)) {
+  if (gw > 0) {
+    // one hand takes the board by its edge (which one and where depends on the grab), the other one goes up and out
+    const G = GRAB_HAND[P.grabType] || GRAB_HAND.indy, hm = R.hips.p;
+    const T = boardPivot.localToWorld(new THREE.Vector3(G.p[0], G.p[1], G.p[2]));
+    const free = G.h === 'L' ? 'R' : 'L', fs = free === 'L' ? 1 : -1;
+    const FT = toWorldM(new THREE.Vector3(hm.x + fs * 0.5, hipsY + 0.62, hm.z - 0.05));
+    const ep = new THREE.Vector3(0, 0.3, -1).applyQuaternion(_qm);
+    chainIK('upper_arm' + G.h, 'forearm' + G.h, 'hand' + G.h, T, ep);
+    chainIK('upper_arm' + free, 'forearm' + free, 'hand' + free, FT, new THREE.Vector3(0, -0.6, -1).applyQuaternion(_qm));
+  }
+  else {
     const hm = R.hips.p, spread = air ? 0.55 : 0.36 + cp * 0.06 + Math.abs(az) * 0.12, high = (air ? 0.35 + cp * 0.1 : 0.02 + cp * 0.12) + (RIG.armY || 0);
     // slow breathing sway when cruising, arms counter the carve (lean on the toes -> arms back over the heels)
     const sway = Math.sin(performance.now() / 600) * 0.03 * (air ? 0.3 : 1), cz = -az * 0.16, tip = az * 0.08;
@@ -1763,6 +1777,9 @@ const GPOSE = { fifty: {}, five: { bx: -0.28, dz: 0.2 }, nose: { bx: 0.28, dz: -
   smith: { bx: -0.25, dz: 0.2, ry: -0.15, rz: -0.35 }, board: { bs: 1 }, none: {} };
 const GRABS = { indy: { n: 'Indy', bx: 0.35, bz: 0 }, nose: { n: 'Nosegrab', bx: -0.55, bz: 0 }, tail: { n: 'Tailgrab', bx: 0.65, bz: 0 },
   melon: { n: 'Melon', bx: 0.2, bz: -0.45 }, stale: { n: 'Stalefish', bx: 0.2, bz: 0.45 } };
+// where the grabbing hand holds the deck (board space: +Z nose, -X toe edge, +X heel edge); L = front hand, R = back hand
+const GRAB_HAND = { indy: { h: 'R', p: [-0.15, -0.01, -0.04], up: 1 }, melon: { h: 'L', p: [0.15, -0.01, -0.02], up: 1.5 }, stale: { h: 'R', p: [0.15, -0.01, 0.0], up: 1.9 },
+  nose: { h: 'L', p: [-0.02, 0.0, 0.4] }, tail: { h: 'R', p: [0.02, 0.0, -0.38], up: 0.4 } };
 const GRAB_DIR = { up: 'nose', down: 'tail', left: 'melon', right: 'stale' };
 const gp = { bx: 0, dz: 0, ry: 0, rz: 0, bs: 0 };
 function flipDone() { addTrick(P.bflip.dir < 0 ? 'Backflip' : 'Frontflip', 1200); P.bflip = null; P.flipDone++; }
