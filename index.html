@@ -1226,7 +1226,7 @@ function start() {
   if (MAPID !== chosenMap) setMap(chosenMap);
   reset(); camPos.set(P.x - Math.sin(P.yaw) * 4.4, P.y + 1.5, P.z - Math.cos(P.yaw) * 4.4); score = 0; timeLeft = 180; done = false; running = true; got.clear();
   letterObjs.forEach(o => o.visible = false);                    // free ride: nothing to collect
-  CP.start = { x: P.x, z: P.z, yaw: P.yaw }; CP.holdT = -1; showCPMark();
+  CP.start = { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; CP.holdT = -1; showCPMark();
   combo = { list: [], base: 0 }; drawCombo(); $('score').textContent = '0';
   $('start').hidden = true; $('end').hidden = true; play('Ride');
 }
@@ -1474,18 +1474,25 @@ try { const s = JSON.parse(localStorage.getItem('tuty_cp_' + 'neo') || 'null'); 
 let touchCP = false;
 const cpMark = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 8, 40), new THREE.MeshBasicMaterial({ color: 0x29f0ff, transparent: true, opacity: 0.8 }));
 cpMark.rotation.x = Math.PI / 2; cpMark.visible = false; scene.add(cpMark);
-function showCPMark() { cpMark.visible = !!CP.pt; if (CP.pt) cpMark.position.set(CP.pt.x, H(CP.pt.x, CP.pt.z) + 0.04, CP.pt.z); }
+function showCPMark() { cpMark.visible = !!CP.pt; if (CP.pt) cpMark.position.set(CP.pt.x, spotY(CP.pt) + 0.04, CP.pt.z); }
+// ground height AT the saved spot: the city has floors on top of floors, so look near the saved height, not the current one
+function spotY(sp) {
+  if (MAPID !== 'neo') return H(sp.x, sp.z);
+  const ref = isFinite(sp.y) ? sp.y : neoSpawnY(sp.x, sp.z);
+  const g = HneoRef(sp.x, sp.z, ref);
+  return g > HOLE && g < BLOCK ? g : ref;
+}
 function teleportTo(sp, msg) {
   const walk = !!sp.walk;
   Object.assign(P, { x: sp.x, z: sp.z, yaw: sp.yaw, s: 0, mode: walk ? 'walk' : 'ground', fakie: false, trick: null, bflip: null, grind: null, grab: 0, manual: false, vert: null, perch: null, glue: 0, fromEdge: false, bail: 0, slide: false, wall: null, vx: 0, vy: 0, vz: 0, pitch: 0, spin: 0, air: 0 });
-  P.y = H(P.x, P.z); P.visYaw = P.bodyYaw = sp.yaw; camYaw = sp.yaw; camPos.set(P.x - Math.sin(sp.yaw) * 4.4, P.y + 1.8, P.z - Math.cos(sp.yaw) * 4.4);
+  P.y = spotY(sp); P.visYaw = P.bodyYaw = sp.yaw; camYaw = sp.yaw; camPos.set(P.x - Math.sin(sp.yaw) * 4.4, P.y + 1.8, P.z - Math.cos(sp.yaw) * 4.4);
   board.rotation.set(0, 0, 0); boardPivot.rotation.set(0, 0, 0); boardPivot.position.set(0, 0.09, 0); riderG.rotation.set(0, 0, 0); riderG.position.set(0, DECK_TOP, 0);
   play(walk ? 'Idle' : 'Ride', 0.1);
   combo = { list: [], base: 0 }; drawCombo(); if (msg) pop(msg);
 }
 function setCheckpoint() {
   if (P.mode !== 'ground' && P.mode !== 'walk') { pop('📍 אפשר לקבוע נקודה רק כשעומדים על הקרקע'); return; }
-  CP.pt = { x: +P.x.toFixed(2), z: +P.z.toFixed(2), yaw: +P.yaw.toFixed(3), walk: P.mode === 'walk' };
+  CP.pt = { x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), yaw: +P.yaw.toFixed(3), walk: P.mode === 'walk' };
   try { localStorage.setItem('tuty_cp_neo', JSON.stringify(CP.pt)); } catch (e) {}
   showCPMark(); rumble(0.6, 0.8, 250); sLand(); pop('📍 נקודה חדשה נשמרה!');
 }
