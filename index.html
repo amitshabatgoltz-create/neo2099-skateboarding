@@ -12,7 +12,8 @@
 :root{color-scheme:light;--red:#e0262f;--deep:#7d0d17;--gold:#ffc83d;--ink:#22070a;--card:#fff;--teal:#13a89e}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:#7cc8ff;font:16px/1.4 Rubik,system-ui,sans-serif;color:var(--ink)}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;}
+body{position:fixed;inset:0;-webkit-text-size-adjust:100%;background:#7cc8ff;font:16px/1.4 Rubik,system-ui,sans-serif;color:var(--ink)}
 canvas{display:block;touch-action:none}
 #trail{position:fixed;inset:0;pointer-events:none;z-index:2}
 #hud{position:fixed;inset:12px 12px auto 12px;display:flex;gap:8px;align-items:center;pointer-events:none;flex-wrap:wrap}
@@ -33,6 +34,26 @@ canvas{display:block;touch-action:none}
 #flickname{position:fixed;left:50%;bottom:138px;transform:translateX(-50%);font-weight:900;font-size:20px;color:#fff;text-shadow:0 2px 0 var(--deep);pointer-events:none;z-index:3;white-space:nowrap;opacity:0;transition:opacity .25s}
 #combo .list{font-weight:800;font-size:17px;color:#fff;text-shadow:0 2px 0 var(--deep),0 0 8px rgba(0,0,0,.35)}
 #combo .pts{font-weight:900;font-size:30px;color:var(--gold);text-shadow:0 3px 0 var(--deep)}
+#hype{direction:ltr;unicode-bidi:isolate;position:fixed;top:24%;left:50%;transform:translate(-50%,-50%) scale(.4);font:italic 900 64px/1 Rubik,system-ui,sans-serif;letter-spacing:1px;pointer-events:none;opacity:0;white-space:nowrap;z-index:4;
+  background:linear-gradient(180deg,#fff 0%,#fff6a8 35%,#ffb02e 70%,#ff5e1a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 5px 0 #5a1a00) drop-shadow(0 0 18px rgba(255,190,60,.75));-webkit-text-stroke:2px rgba(90,26,0,.55)}
+#hype.cool{background-image:linear-gradient(180deg,#fff 0%,#b8fbff 35%,#29f0ff 70%,#1a7bff 100%);filter:drop-shadow(0 5px 0 #062a5a) drop-shadow(0 0 20px rgba(41,240,255,.8));-webkit-text-stroke:2px rgba(6,42,90,.55)}
+#hype.epic{background-image:linear-gradient(180deg,#fff 0%,#ffc4f0 30%,#ff2e97 65%,#8a2bff 100%);filter:drop-shadow(0 5px 0 #3a0636) drop-shadow(0 0 26px rgba(255,46,151,.9));-webkit-text-stroke:2px rgba(58,6,54,.55)}
+#hype.bad{background-image:linear-gradient(180deg,#e9e9f2 0%,#9aa0b5 60%,#5c6178 100%);filter:drop-shadow(0 5px 0 #1c1e2a);-webkit-text-stroke:2px rgba(28,30,42,.6)}
+#hype.go{animation:hypeIn 1.5s cubic-bezier(.2,1.4,.4,1) forwards}
+#hype.bad.go{animation:hypeBad 1.5s ease forwards}
+@keyframes hypeIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(-8deg)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.18) rotate(-3deg)}24%{transform:translate(-50%,-50%) scale(.96) rotate(-3deg)}32%{transform:translate(-50%,-50%) scale(1.02) rotate(-3deg)}78%{opacity:1;transform:translate(-50%,-58%) scale(1) rotate(-3deg)}100%{opacity:0;transform:translate(-50%,-80%) scale(1.06) rotate(-3deg)}}
+@keyframes hypeBad{0%{opacity:0;transform:translate(-50%,-90%) scale(1)}12%{opacity:1;transform:translate(-50%,-50%) scale(1)}18%{transform:translate(-46%,-50%)}24%{transform:translate(-54%,-50%)}30%{transform:translate(-48%,-50%)}36%{transform:translate(-50%,-50%)}80%{opacity:1;transform:translate(-50%,-44%)}100%{opacity:0;transform:translate(-50%,-30%)}}
+@media (max-width:600px),(max-height:500px){#hype{font-size:44px}}
+#padban{position:fixed;top:14px;left:50%;transform:translate(-50%,-160%);z-index:9;pointer-events:none;transition:transform .55s cubic-bezier(.2,1.3,.4,1)}
+#padban.show{transform:translate(-50%,0)}
+#padban .pb-in{display:flex;align-items:center;gap:14px;padding:10px 22px 10px 16px;border-radius:16px;direction:ltr;background:linear-gradient(135deg,rgba(14,8,36,.92),rgba(40,10,60,.92));border:2px solid #29f0ff;box-shadow:0 0 0 2px rgba(255,46,151,.5),0 0 28px rgba(41,240,255,.55),inset 0 0 18px rgba(41,240,255,.18)}
+#padban b{display:block;font:italic 900 20px/1.1 Rubik,system-ui,sans-serif;letter-spacing:2px;color:#fff;text-shadow:0 0 10px #29f0ff}
+#padban small{display:block;color:#9ff3ff;font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+#padban svg{filter:drop-shadow(0 0 8px #29f0ff)}
+#padban.show svg{animation:padPulse 1s ease 2}
+@keyframes padPulse{50%{transform:scale(1.15) rotate(-6deg)}}
+.chip.padon{background:#14102a;color:#29f0ff;box-shadow:0 0 12px rgba(41,240,255,.6)}
 #pop{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);font-weight:900;font-size:44px;color:var(--gold);text-shadow:0 4px 0 var(--deep);pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;direction:ltr;white-space:nowrap}
 #pop.bad{color:#fff}
 .tt{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;direction:rtl}.tt td,.tt th{padding:3px 6px;border-bottom:1px solid #eee;text-align:right}.tt th{background:#fff3c4}.more summary{cursor:pointer;font-weight:800;font-size:16px}
@@ -52,7 +73,7 @@ kbd{font:700 13px Rubik,sans-serif;background:#ffe9ea;border-radius:8px;padding:
 .sp-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2e97,#29f0ff);box-shadow:0 0 14px #29f0ff;transition:width .35s ease}
 #start #loadtxt{position:relative;margin:12px 0 0;font-size:14px;color:rgba(255,255,255,.65)}
 @keyframes spPulse{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
-.scr{position:fixed;left:0;top:0;width:100%;height:100%;z-index:6;overflow:hidden;contain:strict;background:#0b0618;transition:opacity .6s ease}
+.scr{position:fixed;inset:0;z-index:6;overflow:hidden;contain:strict;background:#0b0618;transition:opacity .6s ease}
 .scr.fade{opacity:0;pointer-events:none}
 /* the art always fills the screen like a background "cover", and everything on it is placed in % of the art */
 .scr .art{position:absolute;left:0;top:0;width:100%;height:100%;background-size:100% 100%}
@@ -99,7 +120,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 </head>
 <body>
 <div id="hud">
-  <button class="chip title" id="bmenu" type="button" aria-label="תפריט">☰ NEO 2099</button>
+  <div class="chip padon" id="padchip" hidden>🎮</div><button class="chip title" id="bmenu" type="button" aria-label="תפריט">☰ NEO 2099</button>
   <div class="chip">ניקוד <span id="score" dir="ltr">0</span></div>
   <div class="chip" style="display:none"><span id="time" dir="ltr"></span></div>
   <div id="letters" style="display:none"><b>S</b><b>K</b><b>A</b><b>T</b><b>E</b></div>
@@ -108,6 +129,11 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 </div>
 <div id="combo"><div class="list" id="clist"></div><div class="pts" id="cpts"></div></div>
 <div id="pop"></div>
+<div id="hype" aria-live="polite"></div>
+<div id="padban" hidden><div class="pb-in">
+  <svg viewBox="0 0 64 40" width="74" height="46"><path d="M18 6h28c9 0 14 8 16 20 1 8-4 12-9 9l-8-7H19l-8 7c-5 3-10-1-9-9C4 14 9 6 18 6z" fill="none" stroke="#29f0ff" stroke-width="3"/><path d="M15 17v8M11 21h8" stroke="#ff2e97" stroke-width="3" stroke-linecap="round"/><circle cx="45" cy="17" r="2.6" fill="#ffd23f"/><circle cx="51" cy="22" r="2.6" fill="#29f0ff"/><circle cx="39" cy="22" r="2.6" fill="#ff2e97"/><circle cx="45" cy="27" r="2.6" fill="#7dff8a"/></svg>
+  <div><b>CONTROLLER CONNECTED</b><small id="padname"></small></div>
+</div></div>
 <canvas id="flick" width="240" height="240"></canvas><div id="flickname"></div>
 <canvas id="trail"></canvas>
 
@@ -177,10 +203,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 (function () {
   const AW = 1672, AH = 941;
   function fit() {
-    const vv = window.visualViewport, W = Math.round(vv ? vv.width : innerWidth), H = Math.round(vv ? vv.height : innerHeight);
+    const W = window.innerWidth || document.documentElement.clientWidth, H = window.innerHeight || document.documentElement.clientHeight;
     for (const id of ['start', 'home']) {
       const scr = document.getElementById(id), art = scr && scr.querySelector('.art'); if (!art) continue;
-      scr.style.width = W + 'px'; scr.style.height = H + 'px';
       // loading screen on a tall screen: show the whole picture so the bar is seen; otherwise fill the screen
       const fitAll = id === 'start' && W / H < 1.2;
       const k = fitAll ? Math.min(W / AW, H / AH) : Math.max(W / AW, H / AH), w = AW * k, h = AH * k;
@@ -192,8 +217,12 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     window.scrollTo(0, 0);
   }
   window.__fitScreens = fit;
-  fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250));
+  fit(); addEventListener('resize', fit);
+  // phones report the new size late after a turn: check again a few times, and keep an eye on it
+  addEventListener('orientationchange', () => { for (const t of [60, 250, 600, 1200]) setTimeout(() => dispatchEvent(new Event('resize')), t); });
   if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+  let lw = innerWidth, lh = innerHeight;
+  setInterval(() => { if (innerWidth !== lw || innerHeight !== lh) { lw = innerWidth; lh = innerHeight; dispatchEvent(new Event('resize')); } }, 400);
 })();
 </script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
@@ -1177,8 +1206,8 @@ function drawTrail() {
 
 /* ===== game controller (Gamepad API, standard mapping) ===== */
 const pad = { prev: [], lt: false, rt: false, connected: false };
-addEventListener('gamepaddisconnected', () => { if (![...(navigator.getGamepads ? navigator.getGamepads() : [])].some(g => g && g.connected)) document.documentElement.classList.remove('haspad'); });
-addEventListener('gamepadconnected', e => { pad.connected = true; pad.rest = null; document.documentElement.classList.add('haspad'); pop('🎮 שלט מחובר!'); console.log('gamepad', e.gamepad.id, e.gamepad.mapping); });
+addEventListener('gamepaddisconnected', () => { if (![...(navigator.getGamepads ? navigator.getGamepads() : [])].some(g => g && g.connected)) { document.documentElement.classList.remove('haspad'); $('padchip').hidden = true; pop('🎮 השלט התנתק', true); } });
+addEventListener('gamepadconnected', e => { pad.connected = true; pad.rest = null; document.documentElement.classList.add('haspad'); padBanner(e.gamepad); console.log('gamepad', e.gamepad.id, e.gamepad.mapping); });
 function rumble(strong, weak, ms) {
   const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g);
   try { gp && gp.vibrationActuator && gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) {}
@@ -1235,6 +1264,39 @@ function showBest() { if (best) { $('bestchip').hidden = false; $('best').textCo
 showBest();
 
 let popT = 0;
+// big "controller connected" banner (once per connection), then a small 🎮 chip stays in the corner
+let padBanT = 0;
+function padBanner(gp) {
+  const name = String(gp && gp.id || '').replace(/\(.*?\)/g, '').replace(/\s+/g, ' ').trim();
+  $('padname').textContent = /xbox/i.test(name) ? 'Xbox Controller' : /054c|sony|playstation|dualsense|dualshock/i.test(name) ? 'PlayStation Controller' : name || 'Gamepad';
+  const b = $('padban'); b.hidden = false; void b.offsetWidth; b.classList.add('show'); $('padchip').hidden = false;
+  rumble(0.5, 0.9, 220); try { sLand(); } catch (e) {}
+  clearTimeout(padBanT); padBanT = setTimeout(() => { b.classList.remove('show'); setTimeout(() => { if (!b.classList.contains('show')) b.hidden = true; }, 600); }, 2600);
+}
+// ---------- hype words + voice (like puzzle games: Great! Excellent! Amazing!) ----------
+const HYPE = [[6000, 'UNBELIEVABLE!', 'epic'], [3000, 'AMAZING!', 'epic'], [1500, 'EXCELLENT!', 'cool'], [700, 'GREAT!', 'cool'], [250, 'NICE!', ''], [0, 'GOOD!', '']];
+let hypeVoice = null, hypeLast = 0;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const v = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+  return v.find(v => /Google US English|Samantha|Aria|Jenny|Guy|Daniel|Alex/i.test(v.name)) || v[0] || null;
+}
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { hypeVoice = pickVoice(); };
+function say(text, bad) {
+  if (!OPTS.sound || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/!/g, '').toLowerCase());
+    u.lang = 'en-US'; hypeVoice = hypeVoice || pickVoice(); if (hypeVoice) u.voice = hypeVoice;
+    u.rate = bad ? 0.9 : 1.08; u.pitch = bad ? 0.7 : 1.35; u.volume = 1; speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function hype(text, cls) {
+  const now = performance.now(); if (now - hypeLast < 500 && cls !== 'bad') return; hypeLast = now;
+  const h = $('hype'); h.textContent = text; h.className = cls || ''; void h.offsetWidth; h.classList.add('go');
+  say(text, cls === 'bad');
+}
+function hypeScore(pts) { const t = HYPE.find(r => pts >= r[0]); hype(t[1], t[2]); }
 function pop(text, bad) { const p = $('pop'); p.textContent = text; p.classList.toggle('bad', !!bad); p.style.opacity = 1; p.style.transform = 'translate(-50%,-60%) scale(1.05)'; popT = 1.1; }
 function addTrick(name, pts) { combo.list.push(name); combo.base += pts; drawCombo(); }
 function drawCombo() {
@@ -1245,7 +1307,7 @@ function drawCombo() {
 function bank() {
   const n = combo.list.length; if (!n) return;
   const pts = Math.round(combo.base * n); score += pts; $('score').textContent = fmtN(score);
-  if (pts > 0) recordCombo(pts, combo.list.map(c => c.n || c.name || String(c)));
+  if (pts > 0) { recordCombo(pts, combo.list.map(c => c.n || c.name || String(c))); hypeScore(pts); }
   pop('+' + fmtN(pts)); sBank(); combo = { list: [], base: 0 }; drawCombo();
 }
 function lose(msg) { combo = { list: [], base: 0 }; drawCombo(); pop(msg, true); }
@@ -1553,7 +1615,7 @@ function crash(dx, dz) {
 function bailNow(msg) {
   LOG.push('bail ' + (msg || ''));
   rumble(1, 1, 400);
-  P.mode = 'bail'; P.bail = 1.5; P.trick = null; P.grind = null; P.bflip = null; P.grab = 0; P.manual = false; combo = { list: [], base: 0 }; drawCombo(); sBail(); lose(msg || 'אאוץ׳! נפלת');
+  P.mode = 'bail'; P.bail = 1.5; P.trick = null; P.grind = null; P.bflip = null; P.grab = 0; P.manual = false; combo = { list: [], base: 0 }; drawCombo(); sBail(); lose(msg || 'אאוץ׳! נפלת'); hype('BAD ONE!', 'bad');
   play('Bail', 0.1);
 }
 
