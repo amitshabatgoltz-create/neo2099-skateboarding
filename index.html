@@ -2,7 +2,8 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <title>NEO 2099 Skateboarding</title>
 <meta name="claude:search" content="משחק סקייטבורד תלת-ממדי בדפדפן: דמות תות עם קפוצ'ון אדום וכתר גולשת בסקייטפארק עם חצי-צינור, רמפות קפיצה, קופסת קפיצות, מעקות ולדג'ים. עושים אולי, קיקפליפ, היל-פליפ, שוב-איט, סיבובים וגריינדים, משרשרים קומבו ואוספים את האותיות S-K-A-T-E תוך שתי דקות. Skateboarding game, skate park arcade.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +12,7 @@
 :root{color-scheme:light;--red:#e0262f;--deep:#7d0d17;--gold:#ffc83d;--ink:#22070a;--card:#fff;--teal:#13a89e}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:#7cc8ff;font:16px/1.4 Rubik,system-ui,sans-serif;color:var(--ink)}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:#7cc8ff;font:16px/1.4 Rubik,system-ui,sans-serif;color:var(--ink)}
 canvas{display:block;touch-action:none}
 #trail{position:fixed;inset:0;pointer-events:none;z-index:2}
 #hud{position:fixed;inset:12px 12px auto 12px;display:flex;gap:8px;align-items:center;pointer-events:none;flex-wrap:wrap}
@@ -51,11 +52,10 @@ kbd{font:700 13px Rubik,sans-serif;background:#ffe9ea;border-radius:8px;padding:
 .sp-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2e97,#29f0ff);box-shadow:0 0 14px #29f0ff;transition:width .35s ease}
 #start #loadtxt{position:relative;margin:12px 0 0;font-size:14px;color:rgba(255,255,255,.65)}
 @keyframes spPulse{0%,100%{opacity:.75;transform:translate(-50%,-50%) scale(1)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
-.scr{position:fixed;inset:0;z-index:6;overflow:hidden;background:#0b0618;transition:opacity .6s ease}
+.scr{position:fixed;left:0;top:0;width:100%;height:100%;z-index:6;overflow:hidden;contain:strict;background:#0b0618;transition:opacity .6s ease}
 .scr.fade{opacity:0;pointer-events:none}
 /* the art always fills the screen like a background "cover", and everything on it is placed in % of the art */
-.scr .art{position:absolute;left:50%;top:50%;width:max(100vw,177.7vh);height:max(100vh,56.28vw);transform:translate(-50%,-50%);background-size:100% 100%}
-@media (max-aspect-ratio:1/1){#home .art{left:min(0px,max(calc(100vw - max(100vw,177.7vh)),calc(50vw - 0.665 * max(100vw,177.7vh))));transform:translate(0,-50%)}}
+.scr .art{position:absolute;left:0;top:0;width:100%;height:100%;background-size:100% 100%}
 .lbar{position:absolute;left:27.2%;top:88.85%;width:45.9%;height:1.9%;border-radius:99px;background:#05070d;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(120,200,255,.25)}
 .lbar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(180deg,#9ff3ff,#21a8ff 55%,#0b6fe0);box-shadow:0 0 12px #2bb8ff,0 0 26px rgba(43,184,255,.6);transition:width .35s ease}
 .ltxt{position:absolute;left:0;right:0;top:92.6%;text-align:center;font:700 clamp(10px,1.1vw,15px) Rubik,sans-serif;color:rgba(255,255,255,.75);text-shadow:0 1px 3px #000}
@@ -172,6 +172,30 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   </div>
 </div>
 
+<script>
+// fit the two art screens to the REAL visible screen (phones: the address bar changes the height; 100vh is wrong there)
+(function () {
+  const AW = 1672, AH = 941;
+  function fit() {
+    const vv = window.visualViewport, W = Math.round(vv ? vv.width : innerWidth), H = Math.round(vv ? vv.height : innerHeight);
+    for (const id of ['start', 'home']) {
+      const scr = document.getElementById(id), art = scr && scr.querySelector('.art'); if (!art) continue;
+      scr.style.width = W + 'px'; scr.style.height = H + 'px';
+      // loading screen on a tall screen: show the whole picture so the bar is seen; otherwise fill the screen
+      const fitAll = id === 'start' && W / H < 1.2;
+      const k = fitAll ? Math.min(W / AW, H / AH) : Math.max(W / AW, H / AH), w = AW * k, h = AH * k;
+      const focus = id === 'home' ? 0.665 : 0.5;          // keep the menu in view when the sides get cut
+      const left = Math.min(Math.max(W / 2 - focus * w, W - w), 0);
+      art.style.width = w + 'px'; art.style.height = h + 'px';
+      art.style.left = (w <= W ? (W - w) / 2 : left) + 'px'; art.style.top = (h <= H ? (H - h) / 2 : id === 'start' ? H - h : (H - h) / 2) + 'px';   // loading: crop the sky, never the bar
+    }
+    window.scrollTo(0, 0);
+  }
+  window.__fitScreens = fit;
+  fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250));
+  if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+})();
+</script>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 <script type="module">
 import * as THREE from 'three';
