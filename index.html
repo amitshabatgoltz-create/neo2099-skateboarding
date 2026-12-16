@@ -1294,7 +1294,6 @@ function say(text, bad) {
 function hype(text, cls) {
   const now = performance.now(); if (now - hypeLast < 500 && cls !== 'bad') return; hypeLast = now;
   const h = $('hype'); h.textContent = text; h.className = cls || ''; void h.offsetWidth; h.classList.add('go');
-  say(text, cls === 'bad');
 }
 function hypeScore(pts) { const t = HYPE.find(r => pts >= r[0]); hype(t[1], t[2]); }
 function pop(text, bad) { const p = $('pop'); p.textContent = text; p.classList.toggle('bad', !!bad); p.style.opacity = 1; p.style.transform = 'translate(-50%,-60%) scale(1.05)'; popT = 1.1; }
