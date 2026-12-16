@@ -2213,7 +2213,7 @@ function tick() {
     riderG.position.set(0, DECK_TOP + 0.08 * m + 0.04 * g + lift, gp.dz * 0.6);
     riderG.rotation.set(-0.08 * m + gp.bx * 0.35, P.slideAmt * 1.1 + gp.ry * 0.5, gp.rz * 0.4 + GR.bz * g * 0.3);
   }
-  if (P.bflip) { const k = clamp(P.bflip.t / P.bflip.dur, 0, 1), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; flipG.rotation.set(0, 0, P.bflip.dir * e * TAU); }
+  if (P.bflip) { const k = clamp(P.bflip.t / P.bflip.dur, 0, 1), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2; flipG.rotation.set(P.bflip.dir * e * TAU, 0, 0); }   // over the nose / over the tail (travel axis is +Z)
   else flipG.rotation.set(0, 0, 0);
   if (P.mode === 'bail') {
     const k = 1 - P.bail / 1.5;
