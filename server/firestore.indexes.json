@@ -1,0 +1,9 @@
+{
+  "indexes": [
+    { "collectionGroup": "scores", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "ev", "order": "ASCENDING" }, { "fieldPath": "v", "order": "DESCENDING" } ] },
+    { "collectionGroup": "scores", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "ev", "order": "ASCENDING" }, { "fieldPath": "v", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "scores", "fieldPath": "g", "indexes": [] }
+  ]
+}

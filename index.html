@@ -104,6 +104,12 @@ canvas{display:block;touch-action:none}
 .lvbox small{color:rgba(255,255,255,.7)}
 .panel h3{margin:12px 0 4px;font-size:16px;color:#29f0ff}
 .prow.lock{opacity:.45}
+#evworld{margin:4px 0 12px;text-align:start}
+#evworld h4{margin:6px 0 4px;color:#29f0ff;font-size:15px}
+#evworld ol{margin:0}
+#evworld li{padding:4px 10px;margin:3px 0;font-size:13px}
+#evworld .wr{color:#ffd23f;font-weight:900;margin:4px 0 0;text-align:center}
+#evworld .wait{opacity:.7;text-align:center;font-size:13px}
 #pop{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);font-weight:900;font-size:44px;color:var(--gold);text-shadow:0 4px 0 var(--deep);pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;direction:ltr;white-space:nowrap}
 #pop.bad{color:#fff}
 .tt{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;direction:rtl}.tt td,.tt th{padding:3px 6px;border-bottom:1px solid #eee;text-align:right}.tt th{background:#fff3c4}.more summary{cursor:pointer;font-weight:800;font-size:16px}
@@ -185,7 +191,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <div id="cban" hidden><div class="pb-in"><b id="cbt"></b><small id="cbs"></small></div></div>
 <div id="evhud" hidden><h4 id="evname"></h4><div class="tm" id="evtime"></div><ol id="evrank"></ol></div>
 <div id="evcount" hidden></div>
-<div id="evres" hidden><div class="card2"><div class="medal" id="evmedal"></div><h3 id="evtitle"></h3><div id="evsub"></div><ol id="evlist"></ol><div class="xp" id="evxp" dir="ltr"></div>
+<div id="evres" hidden><div class="card2"><div class="medal" id="evmedal"></div><h3 id="evtitle"></h3><div id="evsub"></div><ol id="evlist"></ol><div class="xp" id="evxp" dir="ltr"></div><div id="evworld"></div>
   <div class="btns"><button id="evagain" type="button">שוב (A)</button><button id="evdone" type="button">המשך לרכוב (B)</button></div></div></div>
 <div id="padban" hidden><div class="pb-in">
   <svg viewBox="0 0 64 40" width="74" height="46"><path d="M18 6h28c9 0 14 8 16 20 1 8-4 12-9 9l-8-7H19l-8 7c-5 3-10-1-9-9C4 14 9 6 18 6z" fill="none" stroke="#29f0ff" stroke-width="3"/><path d="M15 17v8M11 21h8" stroke="#ff2e97" stroke-width="3" stroke-linecap="round"/><circle cx="45" cy="17" r="2.6" fill="#ffd23f"/><circle cx="51" cy="22" r="2.6" fill="#29f0ff"/><circle cx="39" cy="22" r="2.6" fill="#ff2e97"/><circle cx="45" cy="27" r="2.6" fill="#7dff8a"/></svg>
@@ -1652,6 +1658,64 @@ function renderMissions() {
   $('pmissions').querySelectorAll('.prow').forEach((r, i) => r.onclick = () => { MENU.psel = i; MENU.activate(i); });
   MENU.draw();
 }
+/* ---- online: shared world leaderboards and race ghosts of real players (Firestore REST, no SDK) ---- */
+const ONL = (() => {
+  // A Firebase web key is public by design: the database rules decide what anyone may do (add a score, never edit or delete one).
+  const KEY = 'AIzaSyB2KzTxg7rmVfYTlYx-HpN3z260Zi3J9dI', DOC = 'projects/neo2099-skateboarding/databases/(default)/documents';
+  const API = 'https://firestore.googleapis.com/v1/' + DOC;
+  const num = f => f ? +(f.integerValue ?? f.doubleValue ?? 0) : 0;
+  const post = (url, body, ms = 7000) => {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+    return fetch(url + '?key=' + KEY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: c.signal })
+      .then(r => { clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  };
+  const esc = t => String(t).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+  function name() { if (!CAR.name) { CAR.name = 'Rider' + Math.floor(1000 + Math.random() * 9000); carSave(); } return CAR.name; }
+  function setName(n) { CAR.name = n.trim().replace(/\s+/g, ' ').slice(0, 16); carSave(); }
+  async function top(ev, ghosts, n = 10) {
+    const race = ev === 'street';
+    const q = { from: [{ collectionId: 'scores' }], where: { fieldFilter: { field: { fieldPath: 'ev' }, op: 'EQUAL', value: { stringValue: ev } } },
+      orderBy: [{ field: { fieldPath: 'v' }, direction: race ? 'ASCENDING' : 'DESCENDING' }], limit: ghosts ? 15 : 50 };
+    if (!ghosts) q.select = { fields: [{ fieldPath: 'name' }, { fieldPath: 'v' }] };
+    const res = await post(API + ':runQuery', { structuredQuery: q }), seen = new Set(), out = [];
+    for (const r of res) {
+      const fl = r.document && r.document.fields; if (!fl || !fl.name) continue;
+      const nm = fl.name.stringValue; if (seen.has(nm)) continue; seen.add(nm);
+      const o = { n: nm, v: num(fl.v) };
+      if (ghosts) o.g = ((fl.g && fl.g.arrayValue && fl.g.arrayValue.values) || []).map(num);
+      out.push(o); if (out.length >= n) break;
+    }
+    return out;
+  }
+  async function submit(ev, v, g) {
+    const fields = { ev: { stringValue: ev }, name: { stringValue: name() }, v: { doubleValue: v }, lv: { integerValue: String(levelOf(CAR.xp)) } };
+    if (g && g.length >= 30) fields.g = { arrayValue: { values: g.map(x => ({ doubleValue: x })) } };
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    await post(API + ':commit', { writes: [{ update: { name: DOC + '/scores/' + id, fields },
+      updateTransforms: [{ fieldPath: 'ts', setToServerValue: 'REQUEST_TIME' }], currentDocument: { exists: false } }] });
+  }
+  // the 3 fastest real riders (not you) whose ride was recorded, as race ghosts
+  async function ghosts(ev) {
+    const me = name();
+    return (await top(ev, true, 10)).filter(o => o.n !== me && o.g.length >= 30 && o.g.length % 3 === 0 && o.v >= 6).slice(0, 3);
+  }
+  // after an event: send a personal best, then show the world top 10
+  async function after(d, v, rec) {
+    const el = $('evworld'), race = d.type === 'race', fmt = x => race ? fmtT(x) : fmtN(x);
+    el.innerHTML = '<div class="wait">🌍 טוען את טבלת העולם…</div>';
+    CAR.pb = CAR.pb || {};
+    const pb = CAR.pb[d.id], better = v > 0 && (pb === undefined || (race ? v < pb : v > pb));
+    try {
+      if (better) { await submit(d.id, v, rec); CAR.pb[d.id] = v; carSave(); }
+      const list = await top(d.id, false, 10), me = name(), at = list.findIndex(o => o.n === me);
+      if (EV.def !== d) return;
+      el.innerHTML = '<h4>🌍 טבלת העולם</h4><ol>' + (list.map((o, i) => '<li' + (o.n === me ? ' class="me"' : '') + '><span>#' + (i + 1) + ' ' + esc(o.n) + '</span><b dir="ltr">' + fmt(o.v) + '</b></li>').join('') || '<li><span>עוד אין תוצאות. תהיה הראשון!</span></li>') + '</ol>' +
+        '<div class="wr">' + (at >= 0 ? (at === 0 ? '👑 אתה מספר 1 בעולם!' : 'אתה במקום ' + (at + 1) + ' בעולם!') : (better ? 'התוצאה נשמרה. עוד קצת ואתה בטופ 10!' : (pb !== undefined ? 'השיא שלך: ' + fmt(pb) : ''))) + (better ? ' · שיא אישי חדש!' : '') + '</div>';
+    } catch (e) { if (EV.def === d) el.innerHTML = '<div class="wait">🌍 אין חיבור לשרת כרגע. התוצאה נשמרה רק אצלך.</div>'; }
+  }
+  return { name, setName, top, submit, ghosts, after };
+})();
+
 /* ---- events: own the spot (score attack) and a street race, each against three bot riders ---- */
 const BOTS = ['Kai “Neon” Ito', 'Ruby Volt', 'Zed Ronin'];
 const EVENTS = [
@@ -1668,15 +1732,22 @@ const fmtT = t => Math.max(0, t).toFixed(1) + 's';
 const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, miss: 0, prev: {},
   start(id) {
     const d = EVENTS.find(e => e.id === id); if (!d || MAPID !== 'neo') return;
-    this.on = true; this.def = d; $('evres').hidden = true; this.restart();
+    this.on = true; this.def = d; $('evres').hidden = true;
+    this.opp = d.type === 'race' ? d.bots.map((sp, i) => ({ n: BOTS[i], v: +((RACE.z1 - RACE.z0) / sp + 0.6).toFixed(2), s: sp })) : null;
+    if (d.type === 'race') ONL.ghosts(d.id).then(g => {
+      if (!g.length || this.def !== d) return;
+      this.opp = [...g, ...this.opp].slice(0, 3).sort((p, q) => p.v - q.v);
+      if (this.phase === 'count') GHOSTS.show(true, this.opp);
+    }).catch(() => {});
+    this.restart();
     $('evname').textContent = d.n; drawTrack();
   },
   spot() { const d = this.def; if (d.type === 'race') return { x: RACE.x, z: RACE.z0, y: 0.2, yaw: 0 }; const sp = NEO.spawns[d.sp]; return { x: sp.x, z: sp.z, y: sp.y, yaw: sp.yaw }; },
   restart() {
     teleportTo(this.spot(), null); score = 0; $('score').textContent = '0';
-    this.phase = 'count'; this.t = 3.2; this.score = 0; this.ring = 0; this.miss = 0; this.time = 0; this.prev = { a: true, b: true };
+    this.phase = 'count'; this.t = 3.2; this.score = 0; this.ring = 0; this.miss = 0; this.time = 0; this.prev = { a: true, b: true }; this.rec = []; this.recT = 0;
     $('evres').hidden = true; $('evhud').hidden = false; $('evrank').innerHTML = '';
-    RINGS.show(this.def.type === 'race'); GHOSTS.show(this.def.type === 'race');
+    RINGS.show(this.def.type === 'race'); GHOSTS.show(this.def.type === 'race', this.opp);
   },
   quit() { this.on = false; this.phase = ''; $('evhud').hidden = true; $('evcount').hidden = true; $('evres').hidden = true; RINGS.show(false); GHOSTS.show(false); drawTrack(); },
   table() {
@@ -1687,7 +1758,7 @@ const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, 
       me.v = this.score; rows.push(me); rows.sort((p, q) => q.v - p.v); rows.forEach(r => r.txt = fmtN(r.v)); return rows;
     }
     const L = RACE.z1 - RACE.z0;
-    const rows = d.bots.map((v, i) => ({ n: BOTS[i], v: L / v + 0.6, txt: fmtT(L / v + 0.6) }));
+    const rows = this.opp.map(o => ({ n: (o.g ? '🌍 ' : '') + o.n, v: o.v, txt: fmtT(o.v) }));
     if (this.phase === 'done') { me.v = this.time + this.miss * 2; me.txt = fmtT(me.v) + (this.miss ? ' (+' + this.miss * 2 + 's)' : ''); }
     else { me.v = this.time + (RACE.z1 - P.z) / 9; me.txt = fmtT(this.time); }
     rows.push(me); rows.sort((p, q) => p.v - q.v); return rows;
@@ -1708,7 +1779,8 @@ const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, 
         this.time += dt; $('evtime').textContent = fmtT(this.time);
         const rz = RACE.rings[this.ring];
         if (rz !== undefined && P.z >= rz) { if (Math.abs(P.x - RACE.x) < 3.4) { RINGS.hit(this.ring); rumble(0.2, 0.5, 80); } else { this.miss++; pop('❌ פספסת טבעת  +2s', true); RINGS.miss(this.ring); } this.ring++; }
-        GHOSTS.tick(this.time, d.bots);
+        GHOSTS.tick(this.time, this.opp);
+        this.recT += dt; if (this.recT >= 0.1 && this.rec.length < 1497) { this.recT -= 0.1; this.rec.push(+P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2)); }
         if (P.z >= RACE.z1) { this.finish(); return; }
         if (this.time > 45) { this.time = 99; this.finish(); return; }
       }
@@ -1716,7 +1788,7 @@ const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, 
     } else if (this.phase === 'done') this.resultsInput();
   },
   finish() {
-    const d = this.def; this.phase = 'done'; if (d.type === 'race') GHOSTS.tick(1e3, d.bots);
+    const d = this.def; this.phase = 'done'; if (d.type === 'race') GHOSTS.tick(1e3, this.opp);
     const rows = this.table(), place = rows.findIndex(r => r.me) + 1, prev = CAR.medals[d.id] || 9;
     const REW = [0, 500, 300, 180, 0];
     let xp = 40; if (place <= 3 && place < prev) xp += REW[place] - (prev <= 3 ? REW[prev] : 0);
@@ -1726,6 +1798,7 @@ const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, 
     $('evxp').textContent = '+' + xp + ' XP'; $('evres').hidden = false; $('evhud').hidden = true; $('evcount').hidden = true;
     if (place === 1) hype('CHAMPION!', 'epic'); else if (place <= 3) hype('PODIUM!', 'cool'); else hype('TRY AGAIN!', 'bad');
     addXP(xp); careerEv('medal', place);
+    ONL.after(d, d.type === 'race' ? (this.time < 90 ? +(this.time + this.miss * 2).toFixed(2) : 0) : this.score, d.type === 'race' ? this.rec : null);
   },
   resultsInput() {
     P.s = Math.max(0, P.s - 0.15);
@@ -1754,6 +1827,11 @@ const RINGS = (() => {
 })();
 const GHOSTS = (() => {
   const cols = [0x7dff8a, 0xffd23f, 0xff2e97], gs = [];
+  const tag = (txt, col) => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 64; const x = c.getContext('2d');
+    x.font = 'italic 900 30px Rubik, system-ui, sans-serif'; x.textAlign = 'center'; x.lineWidth = 7; x.strokeStyle = 'rgba(10,6,24,.9)';
+    x.strokeText(txt, 160, 42); x.fillStyle = '#' + col.toString(16).padStart(6, '0'); x.fillText(txt, 160, 42); return c;
+  };
   for (let i = 0; i < 3; i++) {
     const mat = new THREE.MeshBasicMaterial({ color: cols[i], transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
     const g = new THREE.Group();
@@ -1761,12 +1839,27 @@ const GHOSTS = (() => {
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.75, 4, 10), mat); body.position.y = 0.95; body.rotation.x = 0.15;
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), mat); head.position.y = 1.62;
     const legs = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.45, 4, 8), mat); legs.position.set(0, 0.42, 0.08); legs.rotation.x = 0.2;
-    g.add(deck, body, head, legs); g.visible = false; scene.add(g); gs.push(g);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); sp.scale.set(2.5, 0.5, 1); sp.position.y = 2.1 + i * 0.45; sp.renderOrder = 5;
+    g.add(deck, body, head, legs, sp); g.userData.sp = sp; g.visible = false; scene.add(g); gs.push(g);
   }
   const lane = i => RACE.x - 2.4 + i * 2.4;
+  const label = (g, txt, col) => {
+    if (g.userData.txt === txt) return; g.userData.txt = txt; const m = g.userData.sp.material;
+    if (m.map) m.map.dispose(); m.map = new THREE.CanvasTexture(tag(txt, col)); m.map.colorSpace = THREE.SRGBColorSpace; m.needsUpdate = true;
+  };
   return {
-    show(v) { gs.forEach((g, i) => { g.visible = v; g.position.set(lane(i), HneoRef(lane(i), RACE.z0, 0.5), RACE.z0); }); },
-    tick(t, speeds) { gs.forEach((g, i) => { if (!g.visible) return; const z = Math.min(RACE.z1 + 6, RACE.z0 + Math.max(0, speeds[i] * (t - 0.6))); g.position.set(lane(i), HneoRef(lane(i), z, g.position.y + 0.5), z); }); },
+    show(v, opp) { gs.forEach((g, i) => { const o = opp && opp[i]; g.visible = !!(v && o); if (!g.visible) return; label(g, (o.g ? '🌍 ' : '🤖 ') + o.n, cols[i]); const x = o.g ? o.g[0] : lane(i), z = o.g ? o.g[2] : RACE.z0; g.position.set(x, HneoRef(x, z, 0.5), z); }); },
+    tick(t, opp) {
+      gs.forEach((g, i) => {
+        const o = opp && opp[i]; if (!g.visible || !o) return; let x, y, z;
+        if (o.g) {
+          const n = o.g.length / 3, fi = Math.min(n - 1, Math.max(0, t / 0.1)), k = Math.floor(fi), k2 = Math.min(n - 1, k + 1), u = fi - k, G = o.g;
+          x = G[k * 3] + (G[k2 * 3] - G[k * 3]) * u; y = G[k * 3 + 1] + (G[k2 * 3 + 1] - G[k * 3 + 1]) * u; z = G[k * 3 + 2] + (G[k2 * 3 + 2] - G[k * 3 + 2]) * u;
+          if (fi >= n - 1) z = Math.max(z, RACE.z1 + 2);
+        } else { z = Math.min(RACE.z1 + 6, RACE.z0 + Math.max(0, o.s * (t - 0.6))); x = lane(i); y = HneoRef(x, z, g.position.y + 0.5); }
+        g.position.set(x, y, z);
+      });
+    },
   };
 })();
 let carGrT = 0, carAirT = 0, carDist = 0, carZT = 0;
@@ -1783,19 +1876,21 @@ function renderEvents() {
   const L = levelOf(CAR.xp);
   $('pevents').innerHTML = '<h2>EVENTS</h2><p class="psub">תחרויות נגד 3 ריידרים. מדליה = XP!</p>' +
     (EV.on ? '<div class="prow"><span>🚪 לעזוב את התחרות</span><b>' + EV.def.he + '</b></div>' : '') +
-    EVENTS.map(e => { const m = CAR.medals[e.id], lock = e.lv > L; return '<div class="prow' + (lock ? ' lock' : '') + '"><span>' + (lock ? '🔒 ' : (m ? MEDAL[m - 1] + ' ' : '')) + e.he + '<br><small style="opacity:.7" dir="ltr">' + e.n + (e.type === 'race' ? ' · RACE' : ' · ' + e.time + 's') + '</small></span><b>' + (lock ? 'LV ' + e.lv : 'יאללה ▸') + '</b></div>'; }).join('') +
+    EVENTS.map(e => { const m = CAR.medals[e.id], lock = e.lv > L; return '<div class="prow' + (lock ? ' lock' : '') + '"><span>' + (lock ? '🔒 ' : (m ? MEDAL[m - 1] + ' ' : '')) + e.he + '<br><small style="opacity:.7" dir="ltr">' + e.n + (e.type === 'race' ? ' · RACE vs 🌍 GHOSTS' : ' · ' + e.time + 's') + '</small></span><b>' + (lock ? 'LV ' + e.lv : 'יאללה ▸') + '</b></div>'; }).join('') +
+    '<div class="prow"><span>🌍 השם שלך בטבלת העולם</span><b dir="ltr">' + ONL.name().replace(/[<>&]/g, '') + ' ✎</b></div>' +
     '<div class="prow back"><span>חזרה</span><b>B / Esc</b></div>';
   $('pevents').querySelectorAll('.prow').forEach((r, i) => r.onclick = () => { MENU.psel = i; MENU.activate(i); });
   MENU.draw();
 }
 function eventsRow(i) {
   let k = i; if (EV.on) { if (i === 0) { EV.quit(); MENU.play(); return; } k--; }
+  if (k === EVENTS.length) { const n = prompt('השם שלך בטבלת העולם (עד 16 תווים):', ONL.name()); if (n && n.trim()) ONL.setName(n); renderEvents(); return; }
   const e = EVENTS[k]; if (!e) { MENU.back(); return; }
   if (e.lv > levelOf(CAR.xp)) { banner('🔒 LOCKED', 'התחרות נפתחת בדרגה ' + e.lv); return; }
   MENU.play(); setTimeout(() => EV.start(e.id), 80);
 }
 drawLevel();
-window.__career = { CAR, EV, MISSIONS, careerEv, addXP, levelOf, applyBoard };
+window.__career = { CAR, EV, MISSIONS, careerEv, addXP, levelOf, applyBoard, ONL };
 
 applyOpts();
 document.querySelectorAll('#maps .mapb').forEach(b => b.addEventListener('click', () => {
