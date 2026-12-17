@@ -178,6 +178,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <div id="hud">
   <div class="chip padon" id="padchip" hidden>🎮</div><button class="chip title" id="bmenu" type="button" aria-label="תפריט">☰ NEO 2099</button>
   <div class="chip">ניקוד <span id="score" dir="ltr">0</span></div>
+  <div class="chip lv" id="gatechip" title="טבעות"><span dir="ltr">⭕ <span id="gatetxt">0/0</span></span></div>
   <div class="chip lv" id="lvchip"><span dir="ltr" id="lvtxt">LV 1</span><i><b id="lvbar"></b></i></div>
   <div class="chip" style="display:none"><span id="time" dir="ltr"></span></div>
   <div id="letters" style="display:none"><b>S</b><b>K</b><b>A</b><b>T</b><b>E</b></div>
@@ -1506,32 +1507,36 @@ const TRAILS = [{ id: 'none', n: 'בלי', lv: 1 }, { id: 'cyan', n: 'Cyan', lv:
 // t = what to do · ev = what counts · m = trick pattern / target · need = how many times · zone = only in that place
 const MISSIONS = [
   { id: 'ollie', t: 'תעשה אולי', xp: 50, ev: 'trick', m: /^Ollie$/, need: 1 },
+  { id: 'gate1', t: 'תעוף דרך טבעת ניאון בעיר ⭕', xp: 80, ev: 'gate', need: 1 },
   { id: 'kick3', t: 'תעשה 3 קיקפליפים', xp: 100, ev: 'trick', m: /Kickflip$/, need: 3 },
+  { id: 'gate3', t: 'תאסוף 3 טבעות שונות', xp: 150, ev: 'gatecount', m: 3, need: 1 },
+  { id: 'gbig', t: 'טבעת זהב BIG AIR (הגבוהות!)', xp: 250, ev: 'gate', m: 'g', need: 1 },
   { id: 'grind1', t: 'גריינד ראשון על מעקה או לדג׳', xp: 100, ev: 'trick', m: /Grind|50-50|5-0|Boardslide/, need: 1 },
+  { id: 'gtrick', t: 'טבעת ורודה תוך כדי טריק', xp: 250, ev: 'gate', m: 'p', need: 1 },
   { id: 'combo1k', t: 'קומבו של 1,000 נקודות', xp: 150, ev: 'bank', m: 1000, need: 1 },
+  { id: 'gflip', t: 'לעוף דרך טבעת תוך כדי סלטה (LB / RB)', xp: 400, ev: 'gateflip', need: 1 },
   { id: 'grab3', t: 'תעשה 3 גראבים (RT באוויר)', xp: 120, ev: 'trick', m: /Indy|grab|Melon|Stalefish/i, need: 3 },
-  { id: 'dist', t: 'תרכב 500 מטר', xp: 100, ev: 'dist', m: 500, need: 500 },
-  { id: 'visitbowl', t: 'תגיע למגה בול', xp: 80, ev: 'visit', m: 'מגה בול', need: 1 },
-  { id: 'grind2', t: 'גריינד של 2 שניות ברצף', xp: 150, ev: 'grind', m: 2, need: 1 },
+  { id: 'medal1', t: 'תזכה במדליה במרוץ הפעלולים או בתחרות', xp: 300, ev: 'medal', m: 3, need: 1 },
   { id: 'air1', t: 'שנייה שלמה באוויר', xp: 150, ev: 'air', m: 1, need: 1 },
+  { id: 'g10', t: 'תאסוף 10 טבעות', xp: 400, ev: 'gatecount', m: 10, need: 1 },
   { id: 'dropin', t: 'Drop In במגה בול', xp: 150, ev: 'trick', m: /^Drop In$/, need: 1, zone: 'מגה בול' },
   { id: 'tre', t: 'תעשה 360 Flip', xp: 200, ev: 'trick', m: /360 Flip$/, need: 1 },
+  { id: 'gchain', t: '2 טבעות באותו קומבו', xp: 400, ev: 'gatechain', m: 2, need: 1 },
   { id: 'combo5', t: 'קומבו של 5 טריקים', xp: 200, ev: 'combo', m: 5, need: 1 },
-  { id: 'wall', t: 'וולרייד על קיר', xp: 200, ev: 'trick', m: /^Wallride$/, need: 1 },
   { id: 'back', t: 'תעשה בקפליפ (LB / Q)', xp: 250, ev: 'trick', m: /^Backflip$/, need: 1 },
-  { id: 'visitspiral', t: 'תגיע לספירלה', xp: 150, ev: 'visit', m: 'הספירלה', need: 1 },
+  { id: 'wall', t: 'וולרייד על קיר', xp: 200, ev: 'trick', m: /^Wallride$/, need: 1 },
   { id: 'tweak2', t: '2 גראבים טוויקד (להחזיק יותר משנייה)', xp: 200, ev: 'trick', m: /^Tweaked/, need: 2 },
   { id: 'combo3k', t: 'קומבו של 3,000 נקודות', xp: 300, ev: 'bank', m: 3000, need: 1 },
-  { id: 'grind4', t: 'גריינד של 4 שניות ברצף', xp: 300, ev: 'grind', m: 4, need: 1 },
-  { id: 'imp', t: 'Impossible במגה בול', xp: 300, ev: 'trick', m: /Impossible$/, need: 1, zone: 'מגה בול' },
+  { id: 'gbig3', t: '3 טבעות זהב שונות', xp: 500, ev: 'gatecount', m: 'g3', need: 1 },
   { id: 'front', t: 'תעשה פרונטפליפ (RB / E)', xp: 300, ev: 'trick', m: /^Frontflip$/, need: 1 },
-  { id: 'medal1', t: 'תזכה במדליה בתחרות כלשהי', xp: 300, ev: 'medal', m: 3, need: 1 },
+  { id: 'imp', t: 'Impossible במגה בול', xp: 300, ev: 'trick', m: /Impossible$/, need: 1, zone: 'מגה בול' },
   { id: 'dbl', t: 'תעשה Double Kickflip', xp: 350, ev: 'trick', m: /^Double Kickflip$/, need: 1 },
-  { id: 'visitsky', t: 'תגיע למסילת השמיים', xp: 250, ev: 'visit', m: 'מסילת השמיים', need: 1 },
+  { id: 'gchain3', t: '3 טבעות באותו קומבו (בלי לנחות!)', xp: 700, ev: 'gatechain', m: 3, need: 1 },
   { id: 'laser', t: 'Laser Flip ברחוב', xp: 400, ev: 'trick', m: /Laser Flip$/, need: 1, zone: 'הרחוב' },
   { id: 'flipgrab', t: 'סלטה וגראב באותו קומבו', xp: 500, ev: 'flipgrab', need: 1 },
   { id: 'combo8k', t: 'קומבו של 8,000 נקודות', xp: 500, ev: 'bank', m: 8000, need: 1 },
   { id: 'gold1', t: 'תזכה במקום ראשון בתחרות', xp: 600, ev: 'medal', m: 1, need: 1 },
+  { id: 'gall', t: 'תאסוף את כל הטבעות בעיר', xp: 1500, ev: 'gatecount', m: 'all', need: 1 },
   { id: 'combo20k', t: 'קומבו של 20,000 נקודות', xp: 800, ev: 'bank', m: 20000, need: 1 },
   { id: 'golds', t: 'מקום ראשון בכל התחרויות', xp: 1500, ev: 'allgold', need: 1 },
 ];
@@ -1558,6 +1563,10 @@ function careerEv(ev, a, b) {
     else if (m.ev === 'visit' && ev === 'visit' && a === m.m) { p = 1; hit = true; }
     else if (m.ev === 'medal' && ev === 'medal' && a <= m.m) { p = 1; hit = true; }
     else if (m.ev === 'allgold' && ev === 'medal' && EVENTS.every(e => CAR.medals[e.id] === 1)) { p = 1; hit = true; }
+    else if (m.ev === 'gate' && ev === 'gate' && (!m.m || m.m === a)) { p += 1; hit = true; }
+    else if (m.ev === 'gateflip' && ev === 'gate' && b && b.flip) { p = 1; hit = true; }
+    else if (m.ev === 'gatechain' && ev === 'gate' && b && b.chain >= m.m) { p = 1; hit = true; }
+    else if (m.ev === 'gatecount' && ev === 'gate') { const need = m.m === 'all' ? GATES.total() : m.m === 'g3' ? 3 : m.m, have = m.m === 'g3' ? GATES.got('g') : (CAR.gates || []).length; p = have >= need ? 1 : 0; CAR.prog[m.id + '_n'] = have; hit = true; }
     else if (m.ev === 'flipgrab' && ev === 'bank' && b.some(t => /^(Back|Front)flip$/.test(t)) && b.some(t => /Indy|grab|Melon|Stalefish/i.test(t))) { p = 1; hit = true; }
     if (!hit) continue;
     CAR.prog[m.id] = p;
@@ -1589,6 +1598,7 @@ function drawLevel() {
 function mProg(m) {
   if (m.ev === 'bank') { const b = CAR.prog[m.id + '_best'] || 0; return [Math.min(1, b / m.m), fmtN(b) + '/' + fmtN(m.m)]; }
   if (m.ev === 'dist') return [Math.min(1, (CAR.prog[m.id] || 0) / m.need), Math.floor(CAR.prog[m.id] || 0) + '/' + m.need + 'm'];
+  if (m.ev === 'gatecount') { const need = m.m === 'all' ? GATES.total() : m.m === 'g3' ? 3 : m.m, have = m.m === 'g3' ? GATES.got('g') : (CAR.gates || []).length; return [Math.min(1, have / need), Math.min(have, need) + '/' + need]; }
   const p = CAR.prog[m.id] || 0; return [p / m.need, m.need > 1 ? p + '/' + m.need : ''];
 }
 let trackHTML = '';
@@ -1673,7 +1683,7 @@ const ONL = (() => {
   function name() { if (!CAR.name) { CAR.name = 'Rider' + Math.floor(1000 + Math.random() * 9000); carSave(); } return CAR.name; }
   function setName(n) { CAR.name = n.trim().replace(/\s+/g, ' ').slice(0, 16); carSave(); }
   async function top(ev, ghosts, n = 10) {
-    const race = ev === 'street';
+    const race = (EVENTS.find(e => e.id === ev) || {}).type === 'race';
     const q = { from: [{ collectionId: 'scores' }], where: { fieldFilter: { field: { fieldPath: 'ev' }, op: 'EQUAL', value: { stringValue: ev } } },
       orderBy: [{ field: { fieldPath: 'v' }, direction: race ? 'ASCENDING' : 'DESCENDING' }], limit: ghosts ? 15 : 50 };
     if (!ghosts) q.select = { fields: [{ fieldPath: 'name' }, { fieldPath: 'v' }] };
@@ -1720,20 +1730,29 @@ const ONL = (() => {
 const BOTS = ['Kai “Neon” Ito', 'Ruby Volt', 'Zed Ronin'];
 const EVENTS = [
   { id: 'bowl', type: 'spot', n: 'MEGA BOWL SESSION', he: 'סשן במגה בול', sp: 1, time: 60, bots: [5000, 11000, 19000], lv: 1 },
-  { id: 'street', type: 'race', n: 'STREET SPRINT', he: 'מרוץ ברחוב', lv: 1, bots: [7.0, 8.4, 9.6] },
+  { id: 'stunt', type: 'race', n: 'STUNT RUN', he: 'מרוץ פעלולים', lv: 1, bots: [6.6, 7.9, 8.8] },
   { id: 'free', type: 'spot', n: 'FREESTYLE JAM', he: 'ג׳אם בפריסטייל', sp: 3, time: 60, bots: [7000, 14000, 24000], lv: 3 },
   { id: 'spiral', type: 'spot', n: 'SPIRAL SHOWDOWN', he: 'קרב בספירלה', sp: 4, time: 75, bots: [9000, 18000, 30000], lv: 5 },
   { id: 'sky', type: 'spot', n: 'SKY RAIL MASTERS', he: 'אלופי מסילת השמיים', sp: 5, time: 75, bots: [12000, 24000, 40000], lv: 7 },
   { id: 'roof', type: 'spot', n: 'ROOFTOP FINALS', he: 'הגמר על הגג', sp: 0, time: 90, bots: [16000, 32000, 55000], lv: 9 },
 ];
-const RACE = { x: 10, z0: -46, z1: 60, rings: [-28, -10, 8, 26, 44] };
+// hi = a hoop up in the air: you have to ollie through it · low rings swing from lane to lane (a slalom)
+const RACE = { x: 10, z0: -46, z1: 60, fx: 12, len: 112,
+  // (lane changes cross x = 12 only between the low planters there, at z -36, -22, -8, 6, 20)
+  rings: [{ x: 10, z: -34, hi: 1 }, { x: 14, z: -22 }, { x: 14, z: -10, hi: 1 }, { x: 10, z: 10 }, { x: 14, z: 20, hi: 1 }, { x: 14, z: 32 }, { x: 10, z: 44, hi: 1 }] };
+const ringY = r => HneoRef(r.x, r.z, 0.5) + (r.hi ? 2.25 : 1.0);
+function raceX(z) {   // the line through the ring centres, for the bots
+  const pts = [{ x: RACE.x, z: RACE.z0 }, ...RACE.rings, { x: RACE.fx, z: RACE.z1 }];
+  for (let i = 1; i < pts.length; i++) if (z <= pts[i].z) { const a = pts[i - 1], b = pts[i], u = clamp((z - a.z) / (b.z - a.z), 0, 1); return a.x + (b.x - a.x) * u; }
+  return RACE.fx;
+}
 const MEDAL = ['🥇', '🥈', '🥉', '🎽'];
 const fmtT = t => Math.max(0, t).toFixed(1) + 's';
 const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, miss: 0, prev: {},
   start(id) {
     const d = EVENTS.find(e => e.id === id); if (!d || MAPID !== 'neo') return;
     this.on = true; this.def = d; $('evres').hidden = true;
-    this.opp = d.type === 'race' ? d.bots.map((sp, i) => ({ n: BOTS[i], v: +((RACE.z1 - RACE.z0) / sp + 0.6).toFixed(2), s: sp })) : null;
+    this.opp = d.type === 'race' ? d.bots.map((sp, i) => ({ n: BOTS[i], v: +(RACE.len / sp + 0.6).toFixed(2), s: sp })) : null;
     if (d.type === 'race') ONL.ghosts(d.id).then(g => {
       if (!g.length || this.def !== d) return;
       this.opp = [...g, ...this.opp].slice(0, 3).sort((p, q) => p.v - q.v);
@@ -1760,7 +1779,7 @@ const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, 
     const L = RACE.z1 - RACE.z0;
     const rows = this.opp.map(o => ({ n: (o.g ? '🌍 ' : '') + o.n, v: o.v, txt: fmtT(o.v) }));
     if (this.phase === 'done') { me.v = this.time + this.miss * 2; me.txt = fmtT(me.v) + (this.miss ? ' (+' + this.miss * 2 + 's)' : ''); }
-    else { me.v = this.time + (RACE.z1 - P.z) / 9; me.txt = fmtT(this.time); }
+    else { me.v = this.time + Math.max(0, RACE.z1 - P.z) / 9 + this.miss * 2; me.txt = fmtT(this.time); }
     rows.push(me); rows.sort((p, q) => p.v - q.v); return rows;
   },
   tick(dt) {
@@ -1777,11 +1796,16 @@ const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, 
         if (this.t <= 0) { if (combo.list.length && P.mode === 'ground') bank(); this.finish(); return; }
       } else {
         this.time += dt; $('evtime').textContent = fmtT(this.time);
-        const rz = RACE.rings[this.ring];
-        if (rz !== undefined && P.z >= rz) { if (Math.abs(P.x - RACE.x) < 3.4) { RINGS.hit(this.ring); rumble(0.2, 0.5, 80); } else { this.miss++; pop('❌ פספסת טבעת  +2s', true); RINGS.miss(this.ring); } this.ring++; }
+        const R = RACE.rings[this.ring];
+        if (R) {
+          const d = Math.hypot(P.x - R.x, P.y + 0.9 - ringY(R));
+          if (Math.abs(P.z - R.z) < 0.7 && d < (R.hi ? 1.2 : 1.45)) { RINGS.hit(this.ring); rumble(0.2, 0.5, 80); try { sLetter(); } catch (e) {} this.ring++; }
+          else if (P.z > R.z + 0.7) { this.miss++; pop(R.hi ? '❌ פספסת! קפוץ דרך הטבעת  +2s' : '❌ פספסת טבעת  +2s', true); RINGS.miss(this.ring); this.ring++; }
+        }
         GHOSTS.tick(this.time, this.opp);
         this.recT += dt; if (this.recT >= 0.1 && this.rec.length < 1497) { this.recT -= 0.1; this.rec.push(+P.x.toFixed(2), +P.y.toFixed(2), +P.z.toFixed(2)); }
-        if (P.z >= RACE.z1) { this.finish(); return; }
+        if (P.z >= RACE.z1 && this.ring >= RACE.rings.length) { this.finish(); return; }
+        if (P.z >= RACE.z1) { while (this.ring < RACE.rings.length) { this.miss++; RINGS.miss(this.ring); this.ring++; } this.finish(); return; }
         if (this.time > 45) { this.time = 99; this.finish(); return; }
       }
       const rows = this.table(); $('evrank').innerHTML = rows.map((r, i) => '<li' + (r.me ? ' class="me"' : '') + '><span>' + (i + 1) + '. ' + r.n + '</span><b dir="ltr">' + (d.type === 'race' && !r.me ? '' : r.txt) + '</b></li>').join('');
@@ -1814,15 +1838,15 @@ $('evdone').addEventListener('click', () => EV.quit());
 addEventListener('keydown', e => { if (EV.phase !== 'done' || MENU.paused) return; if (e.code === 'Enter') { e.stopPropagation(); EV.restart(); } else if (e.code === 'Escape' || e.code === 'Backspace') { e.stopPropagation(); e.preventDefault(); EV.quit(); } }, true);
 const RINGS = (() => {
   const grp = new THREE.Group(); grp.visible = false; scene.add(grp); const list = [];
-  const mk = (z, fin) => { const m = new THREE.Mesh(new THREE.TorusGeometry(fin ? 3.6 : 2.6, 0.12, 10, 48), new THREE.MeshBasicMaterial({ color: 0x29f0ff, transparent: true, opacity: 0.9 })); m.position.set(RACE.x, 0, z); grp.add(m); list.push(m); };
+  const mk = (r, fin) => { const m = new THREE.Mesh(new THREE.TorusGeometry(fin ? 3.6 : r.hi ? 1.15 : 1.4, fin ? 0.14 : 0.1, 10, 48), new THREE.MeshBasicMaterial({ color: 0x29f0ff, transparent: true, opacity: 0.95, toneMapped: false })); m.position.set(r.x, 0, r.z); grp.add(m); list.push(m); };
   return {
     show(v) {
-      grp.visible = v; if (!v) return; if (!list.length) { RACE.rings.forEach(z => mk(z)); mk(RACE.z1, true); }
-      list.forEach((m, i) => { const z = i < RACE.rings.length ? RACE.rings[i] : RACE.z1; m.position.y = HneoRef(RACE.x, z, 0.5) + 1.7; m.material.color.setHex(i < RACE.rings.length ? 0x29f0ff : 0xffd23f); m.visible = true; });
+      grp.visible = v; if (!v) return; if (!list.length) { RACE.rings.forEach(r => mk(r)); mk({ x: RACE.fx, z: RACE.z1 }, true); }
+      list.forEach((m, i) => { const r = RACE.rings[i]; m.position.y = r ? ringY(r) : HneoRef(RACE.fx, RACE.z1, 0.5) + 1.8; m.material.color.setHex(r ? (r.hi ? 0xff2e97 : 0x29f0ff) : 0xffd23f); m.visible = true; });
     },
     hit(i) { const m = list[i]; m.material.color.setHex(0x7dff8a); setTimeout(() => { m.visible = false; }, 250); },
     miss(i) { list[i].material.color.setHex(0xff2e2e); },
-    spin(dt) { if (grp.visible) list.forEach(m => { m.rotation.z += dt * 1.5; }); },
+    spin(dt) { if (grp.visible) { const k = 1 + Math.sin(performance.now() / 160) * 0.06; list.forEach(m => { m.rotation.z += dt * 1.5; m.scale.setScalar(k); }); } },
   };
 })();
 const GHOSTS = (() => {
@@ -1842,13 +1866,13 @@ const GHOSTS = (() => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); sp.scale.set(2.5, 0.5, 1); sp.position.y = 2.1 + i * 0.45; sp.renderOrder = 5;
     g.add(deck, body, head, legs, sp); g.userData.sp = sp; g.visible = false; scene.add(g); gs.push(g);
   }
-  const lane = i => RACE.x - 2.4 + i * 2.4;
+  const lane = i => RACE.x - 2.4 + i * 2.4, off = i => (i - 1) * 0.7;
   const label = (g, txt, col) => {
     if (g.userData.txt === txt) return; g.userData.txt = txt; const m = g.userData.sp.material;
     if (m.map) m.map.dispose(); m.map = new THREE.CanvasTexture(tag(txt, col)); m.map.colorSpace = THREE.SRGBColorSpace; m.needsUpdate = true;
   };
   return {
-    show(v, opp) { gs.forEach((g, i) => { const o = opp && opp[i]; g.visible = !!(v && o); if (!g.visible) return; label(g, (o.g ? '🌍 ' : '🤖 ') + o.n, cols[i]); const x = o.g ? o.g[0] : lane(i), z = o.g ? o.g[2] : RACE.z0; g.position.set(x, HneoRef(x, z, 0.5), z); }); },
+    show(v, opp) { gs.forEach((g, i) => { const o = opp && opp[i]; g.visible = !!(v && o); if (!g.visible) return; label(g, (o.g ? '🌍 ' : '🤖 ') + o.n, cols[i]); const x = o.g ? o.g[0] : RACE.x + off(i), z = o.g ? o.g[2] : RACE.z0; g.position.set(x, HneoRef(x, z, 0.5), z); }); },
     tick(t, opp) {
       gs.forEach((g, i) => {
         const o = opp && opp[i]; if (!g.visible || !o) return; let x, y, z;
@@ -1856,16 +1880,89 @@ const GHOSTS = (() => {
           const n = o.g.length / 3, fi = Math.min(n - 1, Math.max(0, t / 0.1)), k = Math.floor(fi), k2 = Math.min(n - 1, k + 1), u = fi - k, G = o.g;
           x = G[k * 3] + (G[k2 * 3] - G[k * 3]) * u; y = G[k * 3 + 1] + (G[k2 * 3 + 1] - G[k * 3 + 1]) * u; z = G[k * 3 + 2] + (G[k2 * 3 + 2] - G[k * 3 + 2]) * u;
           if (fi >= n - 1) z = Math.max(z, RACE.z1 + 2);
-        } else { z = Math.min(RACE.z1 + 6, RACE.z0 + Math.max(0, o.s * (t - 0.6))); x = lane(i); y = HneoRef(x, z, g.position.y + 0.5); }
+        } else {
+          // a bot covers the course length at its speed; map that onto z along the zigzag
+          const dist = Math.max(0, o.s * (t - 0.6)) * (RACE.z1 - RACE.z0) / RACE.len;
+          z = Math.min(RACE.z1 + 6, RACE.z0 + dist); x = raceX(z) + off(i); y = HneoRef(x, z, g.position.y + 0.5);
+          for (const r of RACE.rings) if (r.hi && Math.abs(z - r.z) < 2.8) y += 1.35 * (1 - ((z - r.z) / 2.8) ** 2);
+        }
         g.position.set(x, y, z);
       });
     },
   };
 })();
+/* ---- neon rings around the city: each one sits at the top of a real jump (tested with the game's own physics:
+   an ollie off that ramp at about 10 m/s flies right through it). c = cyan, g = gold BIG AIR, p = pink: only with a trick ---- */
+const GATES = (() => {
+  const SPOTS = [
+    [-10.57, 3.70, -34.52, 'c'], [-9.02, 6.21, -68.66, 'g'], [-3.55, 4.10, -20.56, 'p'], [12.96, 4.36, -57.93, 'c'],
+    [4.5, 4.74, -79.32, 'c'], [12.21, 5.81, -72.55, 'g'], [10.51, 3.56, -23.53, 'c'], [-28.64, 5.13, 25.15, 'p'],
+    [28.64, 5.13, 25.15, 'p'], [-11.72, 3.51, 7.97, 'c'], [4.84, 4.38, 57.56, 'c'], [-4.99, 4.0, 57.07, 'p'],
+    [3.56, 3.37, -9.12, 'c'], [11.16, 3.72, 19.33, 'c'], [-28.51, 7.44, -90.57, 'g'], [-21.95, 6.18, -80.14, 'g'],
+    [-15.42, 4.54, -81.58, 'c'], [21.79, 8.84, -144.65, 'g'], [5.03, 6.53, -143.5, 'g'], [-5.94, 6.26, -146.03, 'p'],
+  ];
+  const COL = { c: 0x29f0ff, g: 0xffd23f, p: 0xff2e97 }, PTS = { c: 1000, g: 2500, p: 2000 }, XP = { c: 40, g: 80, p: 60 };
+  const NAME = { c: 'Neon Ring', g: 'BIG AIR Ring', p: 'Trick Ring' };
+  const list = [], grp = new THREE.Group(); grp.visible = false; scene.add(grp);
+  let built = false, airN = 0, airCombo = 0, warnT = 0;
+  function build() {
+    built = true;
+    SPOTS.forEach(([x, y, z, k], i) => {
+      const R = k === 'g' ? 2.0 : 1.7, g = new THREE.Group(); g.position.set(x, y, z);
+      const mat = new THREE.MeshBasicMaterial({ color: COL[k], transparent: true, opacity: 0.95, toneMapped: false, depthWrite: false });
+      const outer = new THREE.Mesh(new THREE.TorusGeometry(R, 0.13, 12, 56), mat);
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(R * 0.72, 0.05, 8, 48), mat);
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(R * 0.95, 40), new THREE.MeshBasicMaterial({ color: COL[k], transparent: true, opacity: 0.08, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      g.add(outer, inner, glow); grp.add(g);
+      list.push({ id: 'g' + i, k, R, g, outer, inner, mat, glow, cool: 0 });
+    });
+  }
+  const has = id => (CAR.gates || []).includes(id);
+  function paint() { for (const o of list) { const d = has(o.id); o.mat.opacity = d ? 0.35 : 0.95; o.glow.material.opacity = d ? 0.03 : 0.08; } }
+  function hud() { const el = $('gatetxt'); if (el) el.textContent = (CAR.gates || []).length + '/' + SPOTS.length; }
+  function tick(dt) {
+    const on = MAPID === 'neo' && running;
+    if (on && !built) { build(); paint(); }
+    grp.visible = on; if (!on) return;
+    const t = performance.now() / 1000;
+    for (const o of list) {
+      o.g.rotation.y += dt * (o.k === 'g' ? 0.6 : 0.9); o.inner.rotation.x += dt * 1.7; o.inner.rotation.y -= dt * 1.1;
+      o.g.scale.setScalar(1 + Math.sin(t * 3 + o.R * 5) * 0.05); o.cool -= dt;
+    }
+    if (P.mode !== 'air') { airN = 0; for (const o of list) if (o.pend) { o.pend = false; o.cool = 0.5; } if (P.mode === 'ground' && !combo.list.length) airCombo = 0; return; }
+    if (airN === 0) airN = combo.list.length || -1;
+    const bx = P.x, by = P.y + 0.9, bz = P.z;
+    const trickNow = () => !!(P.trick || P.bflip || P.grab > 0.1 || combo.list.length > Math.max(0, airN));
+    for (const o of list) {
+      if (o.pend && trickNow()) { o.pend = false; o.cool = 0; o.force = true; }
+      if (o.cool > 0) continue;
+      const d = Math.hypot(bx - o.g.position.x, by - o.g.position.y, bz - o.g.position.z);
+      if (d > o.R * 1.25 && !o.force) continue;
+      o.force = false;
+      // pink: the trick may start a moment after the ring, as long as it is the same jump
+      if (o.k === 'p' && !trickNow()) { if (!o.pend && warnT < t) { pop('💗 טבעת ורודה: עשה טריק בקפיצה הזאת!', true); warnT = t + 2; } o.pend = true; o.cool = 99; continue; }
+      o.cool = 1.5; airCombo++;
+      const first = !has(o.id), flip = !!P.bflip;
+      addTrick(NAME[o.k] + (flip ? ' Flip' : ''), PTS[o.k] * (flip ? 2 : 1));
+      o.mat.color.setHex(0xffffff); setTimeout(() => o.mat.color.setHex(COL[o.k]), 220);
+      try { sLetter(); } catch (e) {} rumble(0.5, 0.9, 160);
+      if (first) {
+        (CAR.gates = CAR.gates || []).push(o.id); carSave(); paint(); hud();
+        banner(o.k === 'g' ? 'BIG AIR RING!' : o.k === 'p' ? 'TRICK RING!' : 'NEON RING!', 'טבעת ' + CAR.gates.length + ' מתוך ' + SPOTS.length + '  ·  +' + XP[o.k] + ' XP');
+        addXP(XP[o.k]);
+        if (CAR.gates.length === SPOTS.length) setTimeout(() => hype('ALL RINGS!', 'epic'), 600);
+      }
+      careerEv('gate', o.k, { flip, chain: airCombo });
+    }
+  }
+  return { tick, total: () => SPOTS.length, got: k => list.length ? list.filter(o => o.k === k && has(o.id)).length : SPOTS.filter(([, , , kk], i) => kk === k && has('g' + i)).length, hud, list };
+})();
+GATES.hud();
+
 let carGrT = 0, carAirT = 0, carDist = 0, carZT = 0;
 function careerTick(dt) {
   if (MAPID !== 'neo' || !running) return;
-  TRAIL(dt); RINGS.spin(dt);
+  TRAIL(dt); RINGS.spin(dt); GATES.tick(dt);
   if (EV.on) EV.tick(dt);
   if (P.mode === 'grind') carGrT += dt; else if (carGrT > 0) { careerEv('grind', carGrT); carGrT = 0; }
   if (P.mode === 'air') carAirT += dt; else if (carAirT > 0) { if (P.mode !== 'bail') careerEv('air', carAirT); carAirT = 0; }
@@ -1882,15 +1979,26 @@ function renderEvents() {
   $('pevents').querySelectorAll('.prow').forEach((r, i) => r.onclick = () => { MENU.psel = i; MENU.activate(i); });
   MENU.draw();
 }
+// type your name right in the menu row (some browsers have no prompt() window)
+function nameEdit() {
+  const rows = $('pevents').querySelectorAll('.prow'), r = rows[rows.length - 2]; if (!r || $('nmin')) return;
+  r.onclick = null;
+  r.innerHTML = '<input id="nmin" maxlength="16" dir="auto" autocomplete="off" placeholder="השם שלך" style="flex:1;min-width:0;font:inherit;font-weight:800;padding:8px 10px;border-radius:9px;border:2px solid #29f0ff;background:#0a0618;color:#fff"><b>Enter ✓</b>';
+  const inp = $('nmin'); inp.value = ONL.name(); inp.focus(); inp.select();
+  let over = false; const done = save => { if (over) return; over = true; if (save && inp.value.trim()) ONL.setName(inp.value); renderEvents(); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); });
+  inp.addEventListener('click', e => e.stopPropagation());
+  inp.addEventListener('blur', () => done(true));
+}
 function eventsRow(i) {
   let k = i; if (EV.on) { if (i === 0) { EV.quit(); MENU.play(); return; } k--; }
-  if (k === EVENTS.length) { const n = prompt('השם שלך בטבלת העולם (עד 16 תווים):', ONL.name()); if (n && n.trim()) ONL.setName(n); renderEvents(); return; }
+  if (k === EVENTS.length) { nameEdit(); return; }
   const e = EVENTS[k]; if (!e) { MENU.back(); return; }
   if (e.lv > levelOf(CAR.xp)) { banner('🔒 LOCKED', 'התחרות נפתחת בדרגה ' + e.lv); return; }
   MENU.play(); setTimeout(() => EV.start(e.id), 80);
 }
 drawLevel();
-window.__career = { CAR, EV, MISSIONS, careerEv, addXP, levelOf, applyBoard, ONL };
+window.__career = { CAR, EV, MISSIONS, careerEv, addXP, levelOf, applyBoard, ONL, GATES, RACE };
 
 applyOpts();
 document.querySelectorAll('#maps .mapb').forEach(b => b.addEventListener('click', () => {
@@ -2522,9 +2630,9 @@ let holdGrab = false, manualHeld = false, touchHold = false, dirName = null, tou
 /* ================= main loop ================= */
 const clock = new THREE.Clock();
 const camPos = new THREE.Vector3(0, 4, -22), look = new THREE.Vector3();
-function tick() {
+function tick(manual) {
   if (MENU.paused) { clock.getDelta(); MENU.pad(); if (running && !$('home').classList.contains('fade')) {} requestAnimationFrame(tick); return; }
-  const dt = Math.min(clock.getDelta(), 0.033) * (window.__ts || 1), now = performance.now() / 1000;   // __ts: slow motion for testing
+  const dt = window.__dtFix || Math.min(clock.getDelta(), 0.033) * (window.__ts || 1), now = performance.now() / 1000;   // __ts: slow motion for testing
   let steer = 0, push = false, brake = false;
   const gpIn = pollPad();
   if (running) {
@@ -2804,14 +2912,14 @@ function tick() {
   drawTrail(); drawHud(dt);
   sun.position.set(P.x + 10, 22, P.z + 6); sun.target.position.set(P.x, 0, P.z);
 
-  composer.render(dt);
-  requestAnimationFrame(tick);
+  if (!window.__noRender) composer.render(dt);
+  if (manual !== true) requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
 // the mountain map was retired: the city is the only map, so start loading it right away
 for (const o of PEAK_OBJS) o.visible = false; scene.background.set(0x090519); scene.fog.color.set(0x1b0c38);   // no mountain behind the menu while the city loads
 document.querySelector('#maps .mapb[data-map="neo"]').click();
-window.__skate = { LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, get actions() { return actions; }, get model() { return model; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys };
+window.__skate = { LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, get actions() { return actions; }, get model() { return model; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys, step(n, dt = 1 / 60) { window.__dtFix = dt; window.__noRender = true; try { for (let i = 0; i < n; i++) tick(true); } finally { window.__dtFix = 0; window.__noRender = false; } } };
 }
 </script>
 </body>

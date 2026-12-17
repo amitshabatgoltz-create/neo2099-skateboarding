@@ -5,12 +5,12 @@ service cloud.firestore {
     match /scores/{id} {
       allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(['ev', 'name', 'v', 'ts', 'g', 'lv'])
-        && request.resource.data.ev in ['bowl', 'street', 'free', 'spiral', 'sky', 'roof']
+        && request.resource.data.ev in ['bowl', 'street', 'stunt', 'free', 'spiral', 'sky', 'roof']
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 16
         && request.resource.data.v is number
         && request.resource.data.v >= 0 && request.resource.data.v <= 3000000
-        && (request.resource.data.ev != 'street' || request.resource.data.v >= 6)
+        && (!(request.resource.data.ev in ['street', 'stunt']) || request.resource.data.v >= 6)
         && request.resource.data.ts == request.time
         && (!('lv' in request.resource.data) || (request.resource.data.lv is int && request.resource.data.lv >= 1 && request.resource.data.lv <= 30))
         && (!('g' in request.resource.data) || (request.resource.data.g is list && request.resource.data.g.size() <= 1500));
