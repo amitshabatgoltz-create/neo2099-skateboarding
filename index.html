@@ -54,6 +54,56 @@ canvas{display:block;touch-action:none}
 #padban.show svg{animation:padPulse 1s ease 2}
 @keyframes padPulse{50%{transform:scale(1.15) rotate(-6deg)}}
 .chip.padon{background:#14102a;color:#29f0ff;box-shadow:0 0 12px rgba(41,240,255,.6)}
+/* career: level chip, mission tracker, banners, event HUD, results */
+.chip.lv{gap:8px;background:#14102a;color:#fff;box-shadow:0 0 12px rgba(255,46,151,.45)}
+.chip.lv i{display:block;width:54px;height:7px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
+.chip.lv i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff2e97,#29f0ff);transition:width .4s}
+#mtrack{position:fixed;left:12px;top:62px;z-index:3;pointer-events:none;width:min(270px,42vw);direction:rtl;display:flex;flex-direction:column;gap:5px}
+#mtrack .m{background:rgba(10,6,24,.72);border:1px solid rgba(41,240,255,.35);border-radius:10px;padding:5px 9px;color:#fff;font-size:13px;font-weight:700;line-height:1.25}
+#mtrack .m small{color:#ffd23f;font-weight:800;margin-inline-start:6px}
+#mtrack .m i{display:block;height:4px;border-radius:4px;background:rgba(255,255,255,.15);margin-top:4px;overflow:hidden}
+#mtrack .m i b{display:block;height:100%;background:#29f0ff}
+.coarse #mtrack{top:56px;width:min(220px,44vw)}.coarse #mtrack .m{font-size:11px;padding:4px 7px}
+#cban{position:fixed;top:70px;left:50%;transform:translate(-50%,-260%);z-index:9;pointer-events:none;transition:transform .5s cubic-bezier(.2,1.3,.4,1)}
+#cban.show{transform:translate(-50%,0)}
+#cban .pb-in{padding:10px 24px;border-radius:16px;text-align:center;background:linear-gradient(135deg,rgba(14,8,36,.94),rgba(40,10,60,.94));border:2px solid #7dff8a;box-shadow:0 0 28px rgba(125,255,138,.5)}
+#cban.lvl .pb-in{border-color:#ffd23f;box-shadow:0 0 34px rgba(255,210,63,.7)}
+#cban b{display:block;font:italic 900 22px/1.1 Rubik,system-ui,sans-serif;letter-spacing:2px;color:#fff;direction:ltr}
+#cban small{display:block;color:#c9ffd0;font-size:14px;font-weight:700;margin-top:4px}
+#cban.lvl small{color:#ffe9a0}
+#evhud{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:3;pointer-events:none;min-width:250px;background:rgba(10,6,24,.8);border:2px solid #ff2e97;border-radius:14px;padding:8px 14px;color:#fff;box-shadow:0 0 22px rgba(255,46,151,.45);text-align:center}
+#evhud h4{margin:0;font:italic 900 15px/1.2 Rubik,system-ui,sans-serif;letter-spacing:1px;color:#29f0ff;direction:ltr}
+#evhud .tm{font:900 34px/1.1 Rubik,system-ui,sans-serif;direction:ltr}
+#evhud ol{list-style:none;margin:4px 0 0;padding:0;font-size:13px;font-weight:800;text-align:left;direction:ltr}
+#evhud li{display:flex;justify-content:space-between;gap:12px;padding:1px 4px;border-radius:6px}
+#evhud li.me{background:rgba(255,46,151,.35)}
+.coarse #evhud{min-width:190px;padding:5px 10px}.coarse #evhud .tm{font-size:24px}.coarse #evhud ol{font-size:11px}
+#evcount{position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;font:italic 900 110px/1 Rubik,system-ui,sans-serif;color:#fff;text-shadow:0 0 30px #ff2e97,0 6px 0 #3a0636;direction:ltr}
+#evres{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:rgba(5,2,15,.55);padding:16px}
+#evres .card2{width:min(420px,92vw);max-height:92vh;overflow:auto;background:rgba(10,6,24,.94);border:2px solid #29f0ff;border-radius:18px;padding:18px 20px;color:#fff;text-align:center;box-shadow:0 0 40px rgba(41,240,255,.4)}
+#evres .medal{font-size:64px;line-height:1}
+#evres h3{margin:4px 0 2px;font:italic 900 26px/1.1 Rubik,system-ui,sans-serif;letter-spacing:1px;direction:ltr}
+#evres ol{list-style:none;margin:10px 0;padding:0;text-align:left;direction:ltr}
+#evres li{display:flex;justify-content:space-between;padding:6px 10px;margin:4px 0;border-radius:9px;background:rgba(255,255,255,.06);font-weight:800}
+#evres li.me{background:rgba(255,46,151,.35);box-shadow:0 0 0 2px rgba(255,255,255,.6)}
+#evres .xp{color:#ffd23f;font-weight:900;margin:6px 0 12px}
+#evres .btns{display:flex;gap:10px;justify-content:center}
+#evres .btns button{flex:1;border-radius:12px;padding:12px 10px;font-weight:900;font-size:16px;border:0;cursor:pointer;background:#29f0ff;color:#0a0618}
+#evres .btns button+button{background:rgba(255,255,255,.12);color:#fff}
+.hot.neo{background:linear-gradient(135deg,rgba(14,8,36,.88),rgba(50,10,70,.88));border:2px solid #29f0ff;border-radius:.6em;color:#fff;font:italic 900 1em/1 Rubik,system-ui,sans-serif;letter-spacing:.06em;box-shadow:0 0 .8em rgba(41,240,255,.55);direction:ltr;white-space:nowrap}
+.hot.neo.pink{border-color:#ff2e97;box-shadow:0 0 .8em rgba(255,46,151,.6)}
+.mcard{background:rgba(255,255,255,.06);border-radius:10px;padding:9px 12px;margin:6px 0}
+.mcard .row{display:flex;justify-content:space-between;gap:10px;font-weight:800}
+.mcard .row b{color:#ffd23f;white-space:nowrap}
+.mcard i{display:block;height:6px;border-radius:6px;background:rgba(255,255,255,.15);margin-top:6px;overflow:hidden}
+.mcard i b{display:block;height:100%;background:linear-gradient(90deg,#ff2e97,#29f0ff)}
+.lvbox{display:flex;align-items:center;gap:12px;margin:4px 0 10px}
+.lvbox .big{font:italic 900 30px/1 Rubik,system-ui,sans-serif;color:#ffd23f;direction:ltr;white-space:nowrap}
+.lvbox .xpb{flex:1}.lvbox .xpb i{display:block;height:9px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden}
+.lvbox .xpb i b{display:block;height:100%;background:linear-gradient(90deg,#ff2e97,#29f0ff)}
+.lvbox small{color:rgba(255,255,255,.7)}
+.panel h3{margin:12px 0 4px;font-size:16px;color:#29f0ff}
+.prow.lock{opacity:.45}
 #pop{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);font-weight:900;font-size:44px;color:var(--gold);text-shadow:0 4px 0 var(--deep);pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;direction:ltr;white-space:nowrap}
 #pop.bad{color:#fff}
 .tt{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;direction:rtl}.tt td,.tt th{padding:3px 6px;border-bottom:1px solid #eee;text-align:right}.tt th{background:#fff3c4}.more summary{cursor:pointer;font-weight:800;font-size:16px}
@@ -122,6 +172,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <div id="hud">
   <div class="chip padon" id="padchip" hidden>🎮</div><button class="chip title" id="bmenu" type="button" aria-label="תפריט">☰ NEO 2099</button>
   <div class="chip">ניקוד <span id="score" dir="ltr">0</span></div>
+  <div class="chip lv" id="lvchip"><span dir="ltr" id="lvtxt">LV 1</span><i><b id="lvbar"></b></i></div>
   <div class="chip" style="display:none"><span id="time" dir="ltr"></span></div>
   <div id="letters" style="display:none"><b>S</b><b>K</b><b>A</b><b>T</b><b>E</b></div>
   <div class="grow"></div>
@@ -130,6 +181,12 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <div id="combo"><div class="list" id="clist"></div><div class="pts" id="cpts"></div></div>
 <div id="pop"></div>
 <div id="hype" aria-live="polite"></div>
+<div id="mtrack"></div>
+<div id="cban" hidden><div class="pb-in"><b id="cbt"></b><small id="cbs"></small></div></div>
+<div id="evhud" hidden><h4 id="evname"></h4><div class="tm" id="evtime"></div><ol id="evrank"></ol></div>
+<div id="evcount" hidden></div>
+<div id="evres" hidden><div class="card2"><div class="medal" id="evmedal"></div><h3 id="evtitle"></h3><div id="evsub"></div><ol id="evlist"></ol><div class="xp" id="evxp" dir="ltr"></div>
+  <div class="btns"><button id="evagain" type="button">שוב (A)</button><button id="evdone" type="button">המשך לרכוב (B)</button></div></div></div>
 <div id="padban" hidden><div class="pb-in">
   <svg viewBox="0 0 64 40" width="74" height="46"><path d="M18 6h28c9 0 14 8 16 20 1 8-4 12-9 9l-8-7H19l-8 7c-5 3-10-1-9-9C4 14 9 6 18 6z" fill="none" stroke="#29f0ff" stroke-width="3"/><path d="M15 17v8M11 21h8" stroke="#ff2e97" stroke-width="3" stroke-linecap="round"/><circle cx="45" cy="17" r="2.6" fill="#ffd23f"/><circle cx="51" cy="22" r="2.6" fill="#29f0ff"/><circle cx="39" cy="22" r="2.6" fill="#ff2e97"/><circle cx="45" cy="27" r="2.6" fill="#7dff8a"/></svg>
   <div><b>CONTROLLER CONNECTED</b><small id="padname"></small></div>
@@ -153,6 +210,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     <button class="hot" data-i="1" style="left:60.9%;top:67.6%;width:12.6%;height:4.6%" aria-label="Settings"></button>
     <button class="hot" data-i="2" style="left:60.9%;top:72.9%;width:16%;height:4.6%" aria-label="Leaderboards"></button>
     <button class="hot" data-i="3" style="left:60.9%;top:78.2%;width:9.6%;height:4.6%" aria-label="Quit"></button>
+    <button class="hot neo" data-i="4" style="left:58.6%;top:84.4%;width:9%;height:5%" aria-label="Missions">★ MISSIONS</button>
+    <button class="hot neo pink" data-i="5" style="left:68.2%;top:84.4%;width:9%;height:5%" aria-label="Events">🏆 EVENTS</button>
   </div>
   <div class="panel" id="psettings" hidden>
     <h2>SETTINGS</h2>
@@ -173,6 +232,8 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     <ol id="boardList"></ol>
     <div class="prow back" data-r="0"><span>חזרה</span><b>B / Esc</b></div>
   </div>
+  <div class="panel" id="pmissions" hidden></div>
+  <div class="panel" id="pevents" hidden></div>
   <div class="panel" id="pquit" hidden>
     <h2>QUIT</h2>
     <p class="psub">כדי לצאת פשוט סוגרים את הלשונית. 👋</p>
@@ -211,7 +272,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
       const k = fitAll ? Math.min(W / AW, H / AH) : Math.max(W / AW, H / AH), w = AW * k, h = AH * k;
       const focus = id === 'home' ? 0.665 : 0.5;          // keep the menu in view when the sides get cut
       const left = Math.min(Math.max(W / 2 - focus * w, W - w), 0);
-      art.style.width = w + 'px'; art.style.height = h + 'px';
+      art.style.width = w + 'px'; art.style.height = h + 'px'; art.style.fontSize = Math.max(9, w * 0.0098) + 'px';
       art.style.left = (w <= W ? (W - w) / 2 : left) + 'px'; art.style.top = (h <= H ? (H - h) / 2 : id === 'start' ? H - h : (H - h) / 2) + 'px';   // loading: crop the sky, never the bar
     }
     window.scrollTo(0, 0);
@@ -737,6 +798,7 @@ new GLTFLoader().load(IS_LOCAL ? 'neonboard.glb' : '/_blob/NEONBOARD_BLOB', gltf
   const simple = new THREE.Group(); while (board.children.length) simple.add(board.children[0]);
   board.add(simple, nb); board.userData.simple = simple; board.userData.neon = nb;
   nb.visible = MAPID === 'neo'; simple.visible = !nb.visible;            // neon board only in the NEO 2099 city
+  setTimeout(() => { try { applyBoard(); } catch (e) {} }, 0);
 }, undefined, err => console.warn('neon board failed, keeping the simple board', err));
 
 /* ================= character ================= */
@@ -1297,7 +1359,7 @@ function hype(text, cls) {
 }
 function hypeScore(pts) { const t = HYPE.find(r => pts >= r[0]); hype(t[1], t[2]); }
 function pop(text, bad) { const p = $('pop'); p.textContent = text; p.classList.toggle('bad', !!bad); p.style.opacity = 1; p.style.transform = 'translate(-50%,-60%) scale(1.05)'; popT = 1.1; }
-function addTrick(name, pts) { combo.list.push(name); combo.base += pts; drawCombo(); }
+function addTrick(name, pts) { combo.list.push(name); combo.base += pts; drawCombo(); careerEv('trick', name); }
 function drawCombo() {
   const n = combo.list.length;
   $('clist').textContent = combo.list.slice(-5).join(document.documentElement.classList.contains('coarse') ? ' + ' : '\n');
@@ -1306,7 +1368,7 @@ function drawCombo() {
 function bank() {
   const n = combo.list.length; if (!n) return;
   const pts = Math.round(combo.base * n); score += pts; $('score').textContent = fmtN(score);
-  if (pts > 0) { recordCombo(pts, combo.list.map(c => c.n || c.name || String(c))); hypeScore(pts); }
+  if (pts > 0) { recordCombo(pts, combo.list.map(c => c.n || c.name || String(c))); hypeScore(pts); careerEv('bank', pts, combo.list.slice()); }
   pop('+' + fmtN(pts)); sBank(); combo = { list: [], base: 0 }; drawCombo();
 }
 function lose(msg) { combo = { list: [], base: 0 }; drawCombo(); pop(msg, true); }
@@ -1359,11 +1421,12 @@ function recordCombo(pts, names) {
   b.sort((x, y) => y.pts - x.pts); b.length = Math.min(b.length, 10);
   try { localStorage.setItem('neo_board', JSON.stringify(b)); } catch (e) {}
 }
+const PANELS = ['psettings', 'pboard', 'pquit', 'pmissions', 'pevents'];
 const MENU = {
   paused: false, sel: 0, panel: null, psel: 0, prev: [],
   open() {
     this.paused = true; this.panel = null; $('home').hidden = false; $('home').classList.remove('fade');
-    for (const id of ['psettings', 'pboard', 'pquit']) $(id).hidden = true;
+    for (const id of PANELS) $(id).hidden = true;
     keys.clear(); if (typeof ac !== 'undefined' && ac) ac.suspend(); this.sel = 0; this.draw();
   },
   play() {
@@ -1371,7 +1434,7 @@ const MENU = {
     this.paused = false; clock.getDelta(); keys.clear(); pressed.clear();
     if (!running) start(); else if (OPTS.sound && typeof ac !== 'undefined' && ac) ac.resume();
   },
-  showPanel(id) { for (const x of ['psettings', 'pboard', 'pquit']) $(x).hidden = x !== id; this.panel = id; this.psel = 0;
+  showPanel(id) { for (const x of PANELS) $(x).hidden = x !== id; if (id === 'pmissions') renderMissions(); if (id === 'pevents') renderEvents(); this.panel = id; this.psel = 0;
     if (id === 'pboard') { const b = loadBoard(); $('boardList').innerHTML = b.length ? b.map(r => '<li><b dir="ltr">' + fmtN(r.pts) + '</b><span>' + r.t.replace(/</g, '') + ' · ' + r.d + '</span></li>').join('') : '<li style="list-style:none;margin-right:-22px">עוד אין שיאים. צאו לרכוב ותעשו קומבו! 🛹</li>'; }
     if (id === 'psettings') applyOpts(); this.draw(); },
   back() { if (this.panel) { $(this.panel).hidden = true; this.panel = null; this.draw(); } else if (running) this.play(); },
@@ -1383,12 +1446,15 @@ const MENU = {
       else this.back();
       return;
     }
+    if (this.panel === 'pmissions') { if (i === 0) cycleGear('board'); else if (i === 1) cycleGear('trail'); else this.back(); return; }
+    if (this.panel === 'pevents') { eventsRow(i); return; }
     if (this.panel) { this.back(); return; }
     if (i === 0) this.play(); else if (i === 1) this.showPanel('psettings'); else if (i === 2) this.showPanel('pboard');
+    else if (i === 4) this.showPanel('pmissions'); else if (i === 5) this.showPanel('pevents');
     else { try { window.close(); } catch (e) {} setTimeout(() => this.showPanel('pquit'), 150); }
   },
   rows() { return this.panel ? [...$(this.panel).querySelectorAll('.prow')] : []; },
-  move(d) { if (this.panel) { const n = this.rows().length; this.psel = (this.psel + d + n) % n; } else this.sel = (this.sel + d + 4) % 4; this.draw(); },
+  move(d) { if (this.panel) { const n = this.rows().length; this.psel = (this.psel + d + n) % n; } else this.sel = (this.sel + d + 6) % 6; this.draw(); },
   draw() {
     document.querySelectorAll('#home .hot').forEach((b, i) => b.classList.toggle('sel', !this.panel && i === this.sel));
     this.rows().forEach((r, i) => r.classList.toggle('sel', i === this.psel));
@@ -1415,6 +1481,322 @@ addEventListener('keydown', e => {
   else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); MENU.activate(MENU.panel ? MENU.psel : MENU.sel); }
   else if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); MENU.back(); }
 }, true);
+/* ================= career: missions · XP · levels · garage · events vs bots ================= */
+const CAR = { xp: 0, done: [], prog: {}, board: 'neon', trail: 'none', medals: {} };
+try { Object.assign(CAR, JSON.parse(localStorage.getItem('neo_career') || '{}')); } catch (e) {}
+const carSave = () => { try { localStorage.setItem('neo_career', JSON.stringify(CAR)); } catch (e) {} };
+const LV_XP = L => 100 * L * (L + 1);                 // XP needed to reach level L+1 (L2 = 200, L3 = 600, L4 = 1200 …)
+const levelOf = xp => { let L = 1; while (xp >= LV_XP(L) && L < 30) L++; return L; };
+const BOARDS = [
+  { id: 'neon', n: 'Neon Riders', lv: 1 },
+  { id: 'toxic', n: 'Toxic', lv: 2, edge: 0x39ff6a, eg: 0x1fbf44, wheel: 0x7dff3a, wg: 0x2f9a14, deck: 0xc8ffb0 },
+  { id: 'sunset', n: 'Sunset', lv: 4, edge: 0xff8a2e, eg: 0xff5a1a, wheel: 0xff4fa0, wg: 0xc8326e, deck: 0xffcf9a },
+  { id: 'ice', n: 'Ice', lv: 6, edge: 0xbff8ff, eg: 0x29f0ff, wheel: 0xe8fbff, wg: 0x6fd8ff, deck: 0xd6f6ff },
+  { id: 'gold', n: 'Gold Chrome', lv: 8, edge: 0xffd23f, eg: 0xc89a10, wheel: 0xffe27a, wg: 0xa07c00, deck: 0xfff0b0 },
+  { id: 'void', n: 'Void', lv: 10, edge: 0x2a0040, eg: 0xb000ff, wheel: 0x1a0028, wg: 0x9a00ff, deck: 0x7a6a90 },
+];
+const TRAILS = [{ id: 'none', n: 'בלי', lv: 1 }, { id: 'cyan', n: 'Cyan', lv: 3, c: 0x29f0ff }, { id: 'pink', n: 'Pink', lv: 5, c: 0xff2e97 },
+  { id: 'fire', n: 'Fire', lv: 7, c: 0xff7a1a }, { id: 'rainbow', n: 'Rainbow', lv: 9, c: 'rainbow' }];
+// t = what to do · ev = what counts · m = trick pattern / target · need = how many times · zone = only in that place
+const MISSIONS = [
+  { id: 'ollie', t: 'תעשה אולי', xp: 50, ev: 'trick', m: /^Ollie$/, need: 1 },
+  { id: 'kick3', t: 'תעשה 3 קיקפליפים', xp: 100, ev: 'trick', m: /Kickflip$/, need: 3 },
+  { id: 'grind1', t: 'גריינד ראשון על מעקה או לדג׳', xp: 100, ev: 'trick', m: /Grind|50-50|5-0|Boardslide/, need: 1 },
+  { id: 'combo1k', t: 'קומבו של 1,000 נקודות', xp: 150, ev: 'bank', m: 1000, need: 1 },
+  { id: 'grab3', t: 'תעשה 3 גראבים (RT באוויר)', xp: 120, ev: 'trick', m: /Indy|grab|Melon|Stalefish/i, need: 3 },
+  { id: 'dist', t: 'תרכב 500 מטר', xp: 100, ev: 'dist', m: 500, need: 500 },
+  { id: 'visitbowl', t: 'תגיע למגה בול', xp: 80, ev: 'visit', m: 'מגה בול', need: 1 },
+  { id: 'grind2', t: 'גריינד של 2 שניות ברצף', xp: 150, ev: 'grind', m: 2, need: 1 },
+  { id: 'air1', t: 'שנייה שלמה באוויר', xp: 150, ev: 'air', m: 1, need: 1 },
+  { id: 'dropin', t: 'Drop In במגה בול', xp: 150, ev: 'trick', m: /^Drop In$/, need: 1, zone: 'מגה בול' },
+  { id: 'tre', t: 'תעשה 360 Flip', xp: 200, ev: 'trick', m: /360 Flip$/, need: 1 },
+  { id: 'combo5', t: 'קומבו של 5 טריקים', xp: 200, ev: 'combo', m: 5, need: 1 },
+  { id: 'wall', t: 'וולרייד על קיר', xp: 200, ev: 'trick', m: /^Wallride$/, need: 1 },
+  { id: 'back', t: 'תעשה בקפליפ (LB / Q)', xp: 250, ev: 'trick', m: /^Backflip$/, need: 1 },
+  { id: 'visitspiral', t: 'תגיע לספירלה', xp: 150, ev: 'visit', m: 'הספירלה', need: 1 },
+  { id: 'tweak2', t: '2 גראבים טוויקד (להחזיק יותר משנייה)', xp: 200, ev: 'trick', m: /^Tweaked/, need: 2 },
+  { id: 'combo3k', t: 'קומבו של 3,000 נקודות', xp: 300, ev: 'bank', m: 3000, need: 1 },
+  { id: 'grind4', t: 'גריינד של 4 שניות ברצף', xp: 300, ev: 'grind', m: 4, need: 1 },
+  { id: 'imp', t: 'Impossible במגה בול', xp: 300, ev: 'trick', m: /Impossible$/, need: 1, zone: 'מגה בול' },
+  { id: 'front', t: 'תעשה פרונטפליפ (RB / E)', xp: 300, ev: 'trick', m: /^Frontflip$/, need: 1 },
+  { id: 'medal1', t: 'תזכה במדליה בתחרות כלשהי', xp: 300, ev: 'medal', m: 3, need: 1 },
+  { id: 'dbl', t: 'תעשה Double Kickflip', xp: 350, ev: 'trick', m: /^Double Kickflip$/, need: 1 },
+  { id: 'visitsky', t: 'תגיע למסילת השמיים', xp: 250, ev: 'visit', m: 'מסילת השמיים', need: 1 },
+  { id: 'laser', t: 'Laser Flip ברחוב', xp: 400, ev: 'trick', m: /Laser Flip$/, need: 1, zone: 'הרחוב' },
+  { id: 'flipgrab', t: 'סלטה וגראב באותו קומבו', xp: 500, ev: 'flipgrab', need: 1 },
+  { id: 'combo8k', t: 'קומבו של 8,000 נקודות', xp: 500, ev: 'bank', m: 8000, need: 1 },
+  { id: 'gold1', t: 'תזכה במקום ראשון בתחרות', xp: 600, ev: 'medal', m: 1, need: 1 },
+  { id: 'combo20k', t: 'קומבו של 20,000 נקודות', xp: 800, ev: 'bank', m: 20000, need: 1 },
+  { id: 'golds', t: 'מקום ראשון בכל התחרויות', xp: 1500, ev: 'allgold', need: 1 },
+];
+const activeMissions = () => MISSIONS.filter(m => !CAR.done.includes(m.id)).slice(0, 3);
+function zoneAt(x, z, y) {
+  let best = '', bd = 1e9;
+  for (const sp of NEO.spawns || []) { const d = Math.hypot(sp.x - x, sp.z - z); if (d < 42 && Math.abs((sp.y || 0) - y) < 12 && d < bd) { bd = d; best = sp.n; } }
+  return best;
+}
+let carZone = '';
+function careerEv(ev, a, b) {
+  if (MAPID !== 'neo') return;
+  if (ev === 'bank' && EV.on && EV.def.type === 'spot' && EV.phase === 'go') EV.score += a;
+  if (ev === 'bank' && a > 0) addXP(Math.min(60, Math.floor(a / 150)), true);
+  for (const m of activeMissions()) {
+    let p = CAR.prog[m.id] || 0, hit = false;
+    if (m.zone && carZone !== m.zone) continue;
+    if (m.ev === 'trick' && ev === 'trick' && m.m.test(a)) { p += 1; hit = true; }
+    else if (m.ev === 'bank' && ev === 'bank') { CAR.prog[m.id + '_best'] = Math.max(CAR.prog[m.id + '_best'] || 0, a); p = a >= m.m ? 1 : 0; hit = true; }
+    else if (m.ev === 'combo' && ev === 'bank' && b.length >= m.m) { p = 1; hit = true; }
+    else if (m.ev === 'grind' && ev === 'grind' && a >= m.m) { p = 1; hit = true; }
+    else if (m.ev === 'air' && ev === 'air' && a >= m.m) { p = 1; hit = true; }
+    else if (m.ev === 'dist' && ev === 'dist') { p += a; hit = true; }
+    else if (m.ev === 'visit' && ev === 'visit' && a === m.m) { p = 1; hit = true; }
+    else if (m.ev === 'medal' && ev === 'medal' && a <= m.m) { p = 1; hit = true; }
+    else if (m.ev === 'allgold' && ev === 'medal' && EVENTS.every(e => CAR.medals[e.id] === 1)) { p = 1; hit = true; }
+    else if (m.ev === 'flipgrab' && ev === 'bank' && b.some(t => /^(Back|Front)flip$/.test(t)) && b.some(t => /Indy|grab|Melon|Stalefish/i.test(t))) { p = 1; hit = true; }
+    if (!hit) continue;
+    CAR.prog[m.id] = p;
+    if (p >= m.need) { CAR.done.push(m.id); delete CAR.prog[m.id]; delete CAR.prog[m.id + '_best']; banner('MISSION COMPLETE', '✓ ' + m.t + '  ·  +' + m.xp + ' XP'); try { sBank(); } catch (e) {} rumble(0.4, 0.8, 200); addXP(m.xp); }
+  }
+  if (ev !== 'trick') carSave();
+  drawTrack();
+}
+function addXP(n, quiet) {
+  if (!n) return;
+  const L0 = levelOf(CAR.xp); CAR.xp += n; const L1 = levelOf(CAR.xp); carSave(); drawLevel();
+  if (L1 > L0) {
+    const un = [...BOARDS.filter(x => x.lv > L0 && x.lv <= L1).map(x => 'סקייטבורד ' + x.n), ...TRAILS.filter(x => x.lv > L0 && x.lv <= L1).map(x => 'שובל ' + x.n), ...EVENTS.filter(x => x.lv > L0 && x.lv <= L1).map(x => 'תחרות ' + x.he)];
+    banner('LEVEL UP!  LV ' + L1, un.length ? 'נפתח: ' + un.join(' · ') : 'כל הכבוד!', true);
+  }
+}
+let banT = 0; const banQ = [];
+function banner(title, sub, lvl) {
+  const b = $('cban');
+  if (!b.hidden) { banQ.push([title, sub, lvl]); return; }
+  $('cbt').textContent = title; $('cbs').textContent = sub; b.classList.toggle('lvl', !!lvl);
+  b.hidden = false; void b.offsetWidth; b.classList.add('show');
+  clearTimeout(banT); banT = setTimeout(() => { b.classList.remove('show'); setTimeout(() => { b.hidden = true; const n = banQ.shift(); if (n) banner(...n); }, 550); }, 2400);
+}
+function drawLevel() {
+  const L = levelOf(CAR.xp), a = L > 1 ? LV_XP(L - 1) : 0, z = LV_XP(L);
+  $('lvtxt').textContent = 'LV ' + L; $('lvbar').style.width = Math.round((CAR.xp - a) / (z - a) * 100) + '%';
+}
+function mProg(m) {
+  if (m.ev === 'bank') { const b = CAR.prog[m.id + '_best'] || 0; return [Math.min(1, b / m.m), fmtN(b) + '/' + fmtN(m.m)]; }
+  if (m.ev === 'dist') return [Math.min(1, (CAR.prog[m.id] || 0) / m.need), Math.floor(CAR.prog[m.id] || 0) + '/' + m.need + 'm'];
+  const p = CAR.prog[m.id] || 0; return [p / m.need, m.need > 1 ? p + '/' + m.need : ''];
+}
+let trackHTML = '';
+function drawTrack() {
+  const el = $('mtrack');
+  const h = (EV.on || !running || MAPID !== 'neo') ? '' : activeMissions().map(m => { const [f, txt] = mProg(m); return '<div class="m">' + m.t + (txt ? '<small dir="ltr">' + txt + '</small>' : '') + '<i><b style="width:' + Math.round(f * 100) + '%"></b></i></div>'; }).join('');
+  if (h !== trackHTML) { trackHTML = h; el.innerHTML = h; }
+}
+/* ---- garage: board colours and a neon trail ---- */
+function applyBoard() {
+  const B = BOARDS.find(x => x.id === CAR.board) || BOARDS[0], nb = board.userData.neon; if (!nb) return;
+  nb.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    if (!o.userData.own) { o.material = o.material.clone(); o.userData.own = true; o.userData.c0 = o.material.color.clone(); o.userData.e0 = o.material.emissive ? o.material.emissive.clone() : null; }
+    const mt = o.material, nm = mt.name || '';
+    mt.color.copy(o.userData.c0); if (o.userData.e0) mt.emissive.copy(o.userData.e0);
+    if (!B.edge) return;
+    if (/Deck_Edge/.test(nm)) { mt.color.setHex(B.edge); if (mt.emissive) mt.emissive.setHex(B.eg); }
+    else if (/Wheel|Bushing/.test(nm)) { mt.color.setHex(B.wheel); if (mt.emissive) mt.emissive.setHex(B.wg); }
+    else if (/Deck_Graphic/.test(nm)) mt.color.setHex(B.deck);
+  });
+}
+const TRAIL = (() => {
+  const N = 44, pos = new Float32Array(N * 6), col = new Float32Array(N * 6), idx = [];
+  for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
+  const pts = [], v = new THREE.Vector3(), c = new THREE.Color();
+  return function update(dt) {
+    const T = TRAILS.find(x => x.id === CAR.trail);
+    if (!T || !T.c || MAPID !== 'neo') { mesh.visible = false; pts.length = 0; return; }
+    const on = running && P.mode !== 'walk' && P.mode !== 'bail' && (P.s > 4 || P.mode === 'air' || P.mode === 'grind');
+    boardPivot.getWorldPosition(v);
+    if (on) pts.unshift({ x: v.x, y: v.y, z: v.z, a: 1 });
+    for (const p of pts) p.a -= dt * 1.8;
+    while (pts.length && (pts.length > N || pts[pts.length - 1].a <= 0)) pts.pop();
+    mesh.visible = pts.length > 1; if (!mesh.visible) return;
+    const t = performance.now() / 1000;
+    for (let i = 0; i < N; i++) {
+      const p = pts[Math.min(i, pts.length - 1)], f = i < pts.length ? Math.max(0, p.a) * (1 - i / N) : 0;
+      pos.set([p.x, p.y + 0.02, p.z, p.x, p.y + 0.34, p.z], i * 6);
+      if (T.c === 'rainbow') c.setHSL((t * 0.35 + i / N) % 1, 1, 0.55); else c.setHex(T.c);
+      col.set([c.r * f, c.g * f, c.b * f, c.r * f * 0.25, c.g * f * 0.25, c.b * f * 0.25], i * 6);
+    }
+    g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+  };
+})();
+function cycleGear(kind) {
+  const L = levelOf(CAR.xp), list = kind === 'board' ? BOARDS : TRAILS;
+  const open = list.filter(x => x.lv <= L), i = open.findIndex(x => x.id === CAR[kind]);
+  CAR[kind] = open[(i + 1) % open.length].id; carSave(); if (kind === 'board') applyBoard(); renderMissions();
+}
+function renderMissions() {
+  const L = levelOf(CAR.xp), a = L > 1 ? LV_XP(L - 1) : 0, z = LV_XP(L);
+  const B = BOARDS.find(x => x.id === CAR.board) || BOARDS[0], T = TRAILS.find(x => x.id === CAR.trail) || TRAILS[0];
+  const next = [...BOARDS.map(x => ['סקייטבורד ' + x.n, x.lv]), ...TRAILS.map(x => ['שובל ' + x.n, x.lv])].filter(x => x[1] > L).sort((p, q) => p[1] - q[1])[0];
+  $('pmissions').innerHTML = '<h2>MISSIONS</h2>' +
+    '<div class="lvbox"><div class="big">LV ' + L + '</div><div class="xpb"><i><b style="width:' + Math.round((CAR.xp - a) / (z - a) * 100) + '%"></b></i><small dir="ltr">' + fmtN(CAR.xp) + ' / ' + fmtN(z) + ' XP</small></div></div>' +
+    '<h3>משימות פעילות</h3>' + (activeMissions().map(m => { const [f, txt] = mProg(m); return '<div class="mcard"><div class="row"><span>' + m.t + '</span><b dir="ltr">+' + m.xp + ' XP</b></div>' + (txt ? '<small dir="ltr">' + txt + '</small>' : '') + '<i><b style="width:' + Math.round(f * 100) + '%"></b></i></div>'; }).join('') || '<p class="psub">סיימת את כל המשימות! 👑</p>') +
+    '<p class="psub">הושלמו ' + CAR.done.length + ' מתוך ' + MISSIONS.length + ' משימות</p>' +
+    '<h3>המוסך</h3>' +
+    '<div class="prow"><span>סקייטבורד</span><b dir="ltr">' + B.n + ' ▸</b></div>' +
+    '<div class="prow"><span>שובל ניאון</span><b dir="ltr">' + T.n + ' ▸</b></div>' +
+    (next ? '<p class="psub">🔒 בדרגה ' + next[1] + ' נפתח: ' + next[0] + '</p>' : '<p class="psub">פתחת הכול! 🔥</p>') +
+    '<div class="prow back"><span>חזרה</span><b>B / Esc</b></div>';
+  $('pmissions').querySelectorAll('.prow').forEach((r, i) => r.onclick = () => { MENU.psel = i; MENU.activate(i); });
+  MENU.draw();
+}
+/* ---- events: own the spot (score attack) and a street race, each against three bot riders ---- */
+const BOTS = ['Kai “Neon” Ito', 'Ruby Volt', 'Zed Ronin'];
+const EVENTS = [
+  { id: 'bowl', type: 'spot', n: 'MEGA BOWL SESSION', he: 'סשן במגה בול', sp: 1, time: 60, bots: [5000, 11000, 19000], lv: 1 },
+  { id: 'street', type: 'race', n: 'STREET SPRINT', he: 'מרוץ ברחוב', lv: 1, bots: [7.0, 8.4, 9.6] },
+  { id: 'free', type: 'spot', n: 'FREESTYLE JAM', he: 'ג׳אם בפריסטייל', sp: 3, time: 60, bots: [7000, 14000, 24000], lv: 3 },
+  { id: 'spiral', type: 'spot', n: 'SPIRAL SHOWDOWN', he: 'קרב בספירלה', sp: 4, time: 75, bots: [9000, 18000, 30000], lv: 5 },
+  { id: 'sky', type: 'spot', n: 'SKY RAIL MASTERS', he: 'אלופי מסילת השמיים', sp: 5, time: 75, bots: [12000, 24000, 40000], lv: 7 },
+  { id: 'roof', type: 'spot', n: 'ROOFTOP FINALS', he: 'הגמר על הגג', sp: 0, time: 90, bots: [16000, 32000, 55000], lv: 9 },
+];
+const RACE = { x: 10, z0: -46, z1: 60, rings: [-28, -10, 8, 26, 44] };
+const MEDAL = ['🥇', '🥈', '🥉', '🎽'];
+const fmtT = t => Math.max(0, t).toFixed(1) + 's';
+const EV = { on: false, def: null, phase: '', t: 0, time: 0, score: 0, ring: 0, miss: 0, prev: {},
+  start(id) {
+    const d = EVENTS.find(e => e.id === id); if (!d || MAPID !== 'neo') return;
+    this.on = true; this.def = d; $('evres').hidden = true; this.restart();
+    $('evname').textContent = d.n; drawTrack();
+  },
+  spot() { const d = this.def; if (d.type === 'race') return { x: RACE.x, z: RACE.z0, y: 0.2, yaw: 0 }; const sp = NEO.spawns[d.sp]; return { x: sp.x, z: sp.z, y: sp.y, yaw: sp.yaw }; },
+  restart() {
+    teleportTo(this.spot(), null); score = 0; $('score').textContent = '0';
+    this.phase = 'count'; this.t = 3.2; this.score = 0; this.ring = 0; this.miss = 0; this.time = 0; this.prev = { a: true, b: true };
+    $('evres').hidden = true; $('evhud').hidden = false; $('evrank').innerHTML = '';
+    RINGS.show(this.def.type === 'race'); GHOSTS.show(this.def.type === 'race');
+  },
+  quit() { this.on = false; this.phase = ''; $('evhud').hidden = true; $('evcount').hidden = true; $('evres').hidden = true; RINGS.show(false); GHOSTS.show(false); drawTrack(); },
+  table() {
+    const d = this.def, me = { n: 'אתה', me: true };
+    if (d.type === 'spot') {
+      const k = this.phase === 'done' ? 1 : clamp(1 - this.t / d.time, 0, 1);
+      const rows = d.bots.map((v, i) => ({ n: BOTS[i], v: this.phase === 'done' ? v : Math.round(v * Math.min(1, k * (0.9 + 0.15 * Math.sin(i * 7 + k * 9))) / 50) * 50 }));
+      me.v = this.score; rows.push(me); rows.sort((p, q) => q.v - p.v); rows.forEach(r => r.txt = fmtN(r.v)); return rows;
+    }
+    const L = RACE.z1 - RACE.z0;
+    const rows = d.bots.map((v, i) => ({ n: BOTS[i], v: L / v + 0.6, txt: fmtT(L / v + 0.6) }));
+    if (this.phase === 'done') { me.v = this.time + this.miss * 2; me.txt = fmtT(me.v) + (this.miss ? ' (+' + this.miss * 2 + 's)' : ''); }
+    else { me.v = this.time + (RACE.z1 - P.z) / 9; me.txt = fmtT(this.time); }
+    rows.push(me); rows.sort((p, q) => p.v - q.v); return rows;
+  },
+  tick(dt) {
+    const d = this.def;
+    if (this.phase === 'count') {
+      this.t -= dt; const sp = this.spot(); P.x = sp.x; P.z = sp.z; P.s = 0; P.yaw = sp.yaw;
+      const n = Math.ceil(this.t - 0.2); $('evcount').hidden = false; $('evcount').textContent = n > 0 ? n : 'GO!';
+      $('evtime').textContent = d.type === 'spot' ? fmtT(d.time) : fmtT(0);
+      if (this.t <= 0) { this.phase = 'go'; this.t = d.type === 'spot' ? d.time : 0; setTimeout(() => { if (this.phase !== 'count') $('evcount').hidden = true; }, 600); rumble(0.6, 0.6, 200); }
+    } else if (this.phase === 'go') {
+      if (d.type === 'spot') {
+        this.t -= dt; $('evtime').textContent = fmtT(this.t);
+        const sp = this.spot(); if (Math.hypot(P.x - sp.x, P.z - sp.z) > 48 && P.mode !== 'air') teleportTo(sp, '📍 חזרה לספוט');
+        if (this.t <= 0) { if (combo.list.length && P.mode === 'ground') bank(); this.finish(); return; }
+      } else {
+        this.time += dt; $('evtime').textContent = fmtT(this.time);
+        const rz = RACE.rings[this.ring];
+        if (rz !== undefined && P.z >= rz) { if (Math.abs(P.x - RACE.x) < 3.4) { RINGS.hit(this.ring); rumble(0.2, 0.5, 80); } else { this.miss++; pop('❌ פספסת טבעת  +2s', true); RINGS.miss(this.ring); } this.ring++; }
+        GHOSTS.tick(this.time, d.bots);
+        if (P.z >= RACE.z1) { this.finish(); return; }
+        if (this.time > 45) { this.time = 99; this.finish(); return; }
+      }
+      const rows = this.table(); $('evrank').innerHTML = rows.map((r, i) => '<li' + (r.me ? ' class="me"' : '') + '><span>' + (i + 1) + '. ' + r.n + '</span><b dir="ltr">' + (d.type === 'race' && !r.me ? '' : r.txt) + '</b></li>').join('');
+    } else if (this.phase === 'done') this.resultsInput();
+  },
+  finish() {
+    const d = this.def; this.phase = 'done'; if (d.type === 'race') GHOSTS.tick(1e3, d.bots);
+    const rows = this.table(), place = rows.findIndex(r => r.me) + 1, prev = CAR.medals[d.id] || 9;
+    const REW = [0, 500, 300, 180, 0];
+    let xp = 40; if (place <= 3 && place < prev) xp += REW[place] - (prev <= 3 ? REW[prev] : 0);
+    if (place < prev) CAR.medals[d.id] = place; carSave();
+    $('evmedal').textContent = MEDAL[place - 1]; $('evtitle').textContent = ['1ST PLACE!', '2ND PLACE', '3RD PLACE', '4TH PLACE'][place - 1];
+    $('evsub').textContent = d.n; $('evlist').innerHTML = rows.map((r, i) => '<li' + (r.me ? ' class="me"' : '') + '><span>' + MEDAL[i] + ' ' + r.n + '</span><b dir="ltr">' + r.txt + '</b></li>').join('');
+    $('evxp').textContent = '+' + xp + ' XP'; $('evres').hidden = false; $('evhud').hidden = true; $('evcount').hidden = true;
+    if (place === 1) hype('CHAMPION!', 'epic'); else if (place <= 3) hype('PODIUM!', 'cool'); else hype('TRY AGAIN!', 'bad');
+    addXP(xp); careerEv('medal', place);
+  },
+  resultsInput() {
+    P.s = Math.max(0, P.s - 0.15);
+    const gp = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected); if (!gp) return;
+    const b = i => !!(gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5)), now = { a: b(0), b: b(1) };
+    if (now.a && !this.prev.a) this.restart();
+    else if (now.b && !this.prev.b) this.quit();
+    this.prev = now;
+  },
+};
+$('evagain').addEventListener('click', () => EV.restart());
+$('evdone').addEventListener('click', () => EV.quit());
+addEventListener('keydown', e => { if (EV.phase !== 'done' || MENU.paused) return; if (e.code === 'Enter') { e.stopPropagation(); EV.restart(); } else if (e.code === 'Escape' || e.code === 'Backspace') { e.stopPropagation(); e.preventDefault(); EV.quit(); } }, true);
+const RINGS = (() => {
+  const grp = new THREE.Group(); grp.visible = false; scene.add(grp); const list = [];
+  const mk = (z, fin) => { const m = new THREE.Mesh(new THREE.TorusGeometry(fin ? 3.6 : 2.6, 0.12, 10, 48), new THREE.MeshBasicMaterial({ color: 0x29f0ff, transparent: true, opacity: 0.9 })); m.position.set(RACE.x, 0, z); grp.add(m); list.push(m); };
+  return {
+    show(v) {
+      grp.visible = v; if (!v) return; if (!list.length) { RACE.rings.forEach(z => mk(z)); mk(RACE.z1, true); }
+      list.forEach((m, i) => { const z = i < RACE.rings.length ? RACE.rings[i] : RACE.z1; m.position.y = HneoRef(RACE.x, z, 0.5) + 1.7; m.material.color.setHex(i < RACE.rings.length ? 0x29f0ff : 0xffd23f); m.visible = true; });
+    },
+    hit(i) { const m = list[i]; m.material.color.setHex(0x7dff8a); setTimeout(() => { m.visible = false; }, 250); },
+    miss(i) { list[i].material.color.setHex(0xff2e2e); },
+    spin(dt) { if (grp.visible) list.forEach(m => { m.rotation.z += dt * 1.5; }); },
+  };
+})();
+const GHOSTS = (() => {
+  const cols = [0x7dff8a, 0xffd23f, 0xff2e97], gs = [];
+  for (let i = 0; i < 3; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: cols[i], transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+    const g = new THREE.Group();
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.82), mat); deck.position.y = 0.1;
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.75, 4, 10), mat); body.position.y = 0.95; body.rotation.x = 0.15;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), mat); head.position.y = 1.62;
+    const legs = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.45, 4, 8), mat); legs.position.set(0, 0.42, 0.08); legs.rotation.x = 0.2;
+    g.add(deck, body, head, legs); g.visible = false; scene.add(g); gs.push(g);
+  }
+  const lane = i => RACE.x - 2.4 + i * 2.4;
+  return {
+    show(v) { gs.forEach((g, i) => { g.visible = v; g.position.set(lane(i), HneoRef(lane(i), RACE.z0, 0.5), RACE.z0); }); },
+    tick(t, speeds) { gs.forEach((g, i) => { if (!g.visible) return; const z = Math.min(RACE.z1 + 6, RACE.z0 + Math.max(0, speeds[i] * (t - 0.6))); g.position.set(lane(i), HneoRef(lane(i), z, g.position.y + 0.5), z); }); },
+  };
+})();
+let carGrT = 0, carAirT = 0, carDist = 0, carZT = 0;
+function careerTick(dt) {
+  if (MAPID !== 'neo' || !running) return;
+  TRAIL(dt); RINGS.spin(dt);
+  if (EV.on) EV.tick(dt);
+  if (P.mode === 'grind') carGrT += dt; else if (carGrT > 0) { careerEv('grind', carGrT); carGrT = 0; }
+  if (P.mode === 'air') carAirT += dt; else if (carAirT > 0) { if (P.mode !== 'bail') careerEv('air', carAirT); carAirT = 0; }
+  if (P.mode !== 'walk' && P.mode !== 'bail') { carDist += P.s * dt; if (carDist >= 10) { careerEv('dist', Math.floor(carDist)); carDist -= Math.floor(carDist); } }
+  carZT -= dt; if (carZT <= 0) { carZT = 0.5; const z = zoneAt(P.x, P.z, P.y); if (z !== carZone) { carZone = z; if (z) careerEv('visit', z); } drawTrack(); }
+}
+function renderEvents() {
+  const L = levelOf(CAR.xp);
+  $('pevents').innerHTML = '<h2>EVENTS</h2><p class="psub">תחרויות נגד 3 ריידרים. מדליה = XP!</p>' +
+    (EV.on ? '<div class="prow"><span>🚪 לעזוב את התחרות</span><b>' + EV.def.he + '</b></div>' : '') +
+    EVENTS.map(e => { const m = CAR.medals[e.id], lock = e.lv > L; return '<div class="prow' + (lock ? ' lock' : '') + '"><span>' + (lock ? '🔒 ' : (m ? MEDAL[m - 1] + ' ' : '')) + e.he + '<br><small style="opacity:.7" dir="ltr">' + e.n + (e.type === 'race' ? ' · RACE' : ' · ' + e.time + 's') + '</small></span><b>' + (lock ? 'LV ' + e.lv : 'יאללה ▸') + '</b></div>'; }).join('') +
+    '<div class="prow back"><span>חזרה</span><b>B / Esc</b></div>';
+  $('pevents').querySelectorAll('.prow').forEach((r, i) => r.onclick = () => { MENU.psel = i; MENU.activate(i); });
+  MENU.draw();
+}
+function eventsRow(i) {
+  let k = i; if (EV.on) { if (i === 0) { EV.quit(); MENU.play(); return; } k--; }
+  const e = EVENTS[k]; if (!e) { MENU.back(); return; }
+  if (e.lv > levelOf(CAR.xp)) { banner('🔒 LOCKED', 'התחרות נפתחת בדרגה ' + e.lv); return; }
+  MENU.play(); setTimeout(() => EV.start(e.id), 80);
+}
+drawLevel();
+window.__career = { CAR, EV, MISSIONS, careerEv, addXP, levelOf, applyBoard };
+
 applyOpts();
 document.querySelectorAll('#maps .mapb').forEach(b => b.addEventListener('click', () => {
   chosenMap = b.dataset.map;
@@ -1602,7 +1984,7 @@ function checkpointInput(dt) {
     if (!CP.fired && CP.holdT > 0.6) { const left = Math.ceil(4 - CP.holdT); if (left !== CP.shown && left > 0) { CP.shown = left; pop('📍 ממשיכים להחזיק… ' + left); } }
     if (!CP.fired && CP.holdT >= 4) { CP.fired = true; setCheckpoint(); }
   } else if (CP.holdT >= 0) {
-    if (!CP.fired && running) { const tp = CP.pt || CP.start; if (tp) teleportTo(tp, CP.pt ? '📍 חזרה לנקודה שלך' : '📍 חזרה להתחלה'); }
+    if (!CP.fired && running) { if (EV.on) { EV.restart(); CP.holdT = -1; return; } const tp = CP.pt || CP.start; if (tp) teleportTo(tp, CP.pt ? '📍 חזרה לנקודה שלך' : '📍 חזרה להתחלה'); }
     CP.holdT = -1;
   }
   if (cpMark.visible) { cpMark.rotation.z += dt * 1.5; cpMark.material.opacity = 0.55 + Math.sin(performance.now() / 300) * 0.25; }
@@ -1614,7 +1996,7 @@ function crash(dx, dz) {
 function bailNow(msg) {
   LOG.push('bail ' + (msg || ''));
   rumble(1, 1, 400);
-  P.mode = 'bail'; P.bail = 1.5; P.trick = null; P.grind = null; P.bflip = null; P.grab = 0; P.manual = false; combo = { list: [], base: 0 }; drawCombo(); sBail(); lose(msg || 'אאוץ׳! נפלת'); hype('BAD ONE!', 'bad');
+  P.mode = 'bail'; P.bail = 1.5; P.trick = null; P.grind = null; P.bflip = null; P.grab = 0; P.manual = false; combo = { list: [], base: 0 }; drawCombo(); sBail(); lose(msg || 'אאוץ׳! נפלת'); hype('BAD ONE!', 'bad'); careerEv('bail');
   play('Bail', 0.1);
 }
 
@@ -2074,8 +2456,9 @@ function tick() {
   for (const c of pressed) { if (KEYT[c]) flickTrick = KEYT[c]; if (c.startsWith('T:')) flickTrick = c.slice(2); }
   let flipReq = pressed.has('KeyQ') ? -1 : pressed.has('KeyE') ? 1 : 0;
   const fellOff = running && MAPID === 'neo' && P.y < -25;
-  if (running && fellOff) { const tp = CP.pt || CP.start; if (tp) teleportTo(tp, '📍 נפלת! חוזרים לנקודה'); }
-  else if (running && pressed.has('KeyT') && P.mode !== 'bail') {
+  if (running && fellOff && EV.on) EV.restart();
+  else if (running && fellOff) { const tp = CP.pt || CP.start; if (tp) teleportTo(tp, '📍 נפלת! חוזרים לנקודה'); }
+  else if (running && pressed.has('KeyT') && P.mode !== 'bail' && !EV.on) {
     spawnI = (spawnI + 1) % SPAWNS.length; const sp = SPAWNS[spawnI];
     Object.assign(P, { x: sp.x, y: sp.y || 0, z: sp.z, yaw: sp.yaw, s: 0, mode: 'ground', fakie: false, trick: null, bflip: null, grind: null, grab: 0, manual: false, vert: null, perch: null, glue: 0, fromEdge: false });
     P.y = H(P.x, P.z); P.visYaw = sp.yaw; camYaw = sp.yaw; camPos.set(P.x, P.y + 2, P.z - 5); combo = { list: [], base: 0 }; drawCombo(); pop('📍 ' + sp.n);
@@ -2119,6 +2502,7 @@ function tick() {
   // timer
   // free ride: no clock, the session never ends
   checkpointInput(dt);
+  careerTick(dt);
 
   // visuals: player transform
   const body = P.mode === 'ground' || P.mode === 'walk' || P.mode === 'grind' || P.mode === 'wall' ? P.yaw + (P.fakie ? Math.PI : 0) : P.bodyYaw;
