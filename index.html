@@ -173,6 +173,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #mapinfo{font-size:13px;color:#6b3a3e;margin-bottom:8px;min-height:18px}
 @media (prefers-reduced-motion:reduce){#pop,.bar i{transition:none}}
 #lotp{position:fixed;top:64px;left:50%;transform:translateX(-50%);min-width:260px;max-width:min(420px,92vw);background:rgba(16,8,30,.82);border:2px solid #ff8a1f;border-radius:14px;padding:10px 16px;color:#fff;font:600 14px system-ui,sans-serif;direction:rtl;z-index:30;box-shadow:0 0 22px rgba(255,138,31,.45);pointer-events:none}
+#tutp{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);width:min(440px,92vw);background:rgba(8,14,34,.9);border:2px solid #29f0ff;border-radius:16px;padding:10px 16px 12px;color:#fff;font:600 15px system-ui,sans-serif;direction:rtl;z-index:31;box-shadow:0 0 24px rgba(41,240,255,.4)}#tutp b{display:flex;justify-content:space-between;color:#9ff8ff;font-size:13px}#tutp h4{margin:6px 0 2px;font-size:20px;color:#ffd23f}#tutp p{margin:2px 0 8px;line-height:1.45}#tutp kbd{background:#223;border:1px solid #6af;border-radius:5px;padding:0 6px;font:700 13px system-ui}#tutp .dots{display:flex;gap:5px;justify-content:center}#tutp .dots i{width:9px;height:9px;border-radius:50%;background:#345}#tutp .dots i.d{background:#7dffb0}#tutp .dots i.c{background:#ffd23f}#tutp .tb{display:flex;justify-content:space-between;margin-top:8px}#tutp button{background:none;border:1px solid #567;border-radius:8px;color:#bcd;font:600 13px system-ui;padding:4px 10px;cursor:pointer}#tutp button[data-a=next]{border-color:#29f0ff;color:#9ff8ff}
 #lotp b{display:flex;justify-content:space-between;gap:12px;font-size:17px;color:#ffb15c}#lotp small{display:block;opacity:.8;margin:2px 0 4px}
 #lotp ul{margin:6px 0 2px;padding:0;list-style:none}#lotp li{margin:3px 0}#lotp li.ok{color:#7dffb0}#lotp em{display:block;margin-top:6px;color:#ffd23f;font-style:normal}
 #lotp .lott{color:#fff;background:#ff8a1f;border-radius:8px;padding:0 8px}#lotp .lotcd{font:900 56px system-ui;text-align:center;color:#ffd23f}
@@ -224,6 +225,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
     <button class="hot" data-i="3" style="left:60.9%;top:78.2%;width:9.6%;height:4.6%" aria-label="Quit"></button>
     <button class="hot neo" data-i="4" style="left:58.6%;top:84.4%;width:9%;height:5%" aria-label="Missions">★ MISSIONS</button>
     <button class="hot neo pink" data-i="5" style="left:68.2%;top:84.4%;width:9%;height:5%" aria-label="Events">🏆 EVENTS</button>
+    <button class="hot neo" id="btut" type="button" style="left:78.8%;top:84.4%;width:9%;height:5%" aria-label="Tutorial">🎓 מדריך</button>
   </div>
   <div class="panel" id="psettings" hidden>
     <h2>SETTINGS</h2>
@@ -1400,6 +1402,7 @@ function start() {
   reset(); camPos.set(P.x - Math.sin(P.yaw) * 4.4, P.y + 1.5, P.z - Math.cos(P.yaw) * 4.4); score = 0; timeLeft = 180; done = false; running = true; got.clear();
   letterObjs.forEach(o => o.visible = false);                    // free ride: nothing to collect
   CP.start = { x: P.x, z: P.z, yaw: P.yaw, y: P.y }; CP.holdT = -1; showCPMark();
+  SAFE.pts.length = 0; SAFE.peak = P.y; if (MAPID === 'neo' && (TUT.first() || TUT.want)) { TUT.want = false; setTimeout(() => TUT.start(), 1200); }
   combo = { list: [], base: 0 }; drawCombo(); $('score').textContent = '0';
   $('start').hidden = true; $('end').hidden = true; play('Ride');
 }
@@ -1484,6 +1487,7 @@ const MENU = {
 };
 document.querySelectorAll('#home .hot').forEach((b, i) => { b.addEventListener('pointerenter', () => { MENU.sel = i; MENU.draw(); }); b.addEventListener('click', () => { MENU.sel = i; MENU.activate(i); }); });
 for (const id of ['psettings', 'pboard', 'pquit']) $(id).querySelectorAll('.prow').forEach((r, i) => r.addEventListener('click', () => { MENU.psel = i; MENU.activate(i); }));
+$('btut').addEventListener('click', e => { e.stopPropagation(); if (running) { MENU.play(); setTimeout(() => TUT.start(), 700); } else { TUT.want = true; MENU.play(); } });
 $('bmenu').addEventListener('click', () => { if (running && !MENU.paused) MENU.open(); });
 addEventListener('keydown', e => {
   if (!MENU.paused) { if (e.code === 'Escape' && running) { e.preventDefault(); MENU.open(); } return; }
@@ -1554,7 +1558,7 @@ function zoneAt(x, z, y) {
 let carZone = '';
 function careerEv(ev, a, b) {
   if (MAPID !== 'neo') return;
-  LOT.ev(ev, a, b);
+  LOT.ev(ev, a, b); TUT.ev(ev, a, b);
   if (ev === 'bank' && EV.on && EV.def.type === 'spot' && EV.phase === 'go') EV.score += a;
   if (ev === 'bank' && a > 0) addXP(Math.min(60, Math.floor(a / 150)), true);
   for (const m of activeMissions()) {
@@ -2079,10 +2083,98 @@ const LOT = (() => {
   }
   return { tick, ev, get on() { return phase !== 'idle'; }, DEF, count: () => Object.values(CAR.lots || {}).filter(Boolean).length };
 })();
+/* ===== beginner tutorial · safe-fall reset · ground-to-roof lifts ===== */
+const TUT = (() => {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const S = [
+    { h: 'דחיפה קדימה', k: 'לחץ <kbd>W</kbd> או <kbd>↑</kbd> כדי לדחוף ולצבור מהירות', t: 'גרור את הג׳ויסטיק בצד שמאל למעלה', chk: () => P.s > 5 },
+    { h: 'פנייה', k: '<kbd>A</kbd> <kbd>D</kbd> או <kbd>←</kbd> <kbd>→</kbd> כדי לפנות. תעשה סיבוב', t: 'גרור את הג׳ויסטיק ימינה ושמאלה. תעשה סיבוב', turn: 5 },
+    { h: 'אולי (קפיצה)', k: 'לחץ <kbd>רווח</kbd>. להחזיק קצת יותר = קפיצה גבוהה יותר', t: 'לחץ על הכפתור <b>אולי</b>', re: /^Ollie$/ },
+    { h: 'קיקפליפ', k: 'לחץ <kbd>J</kbd>. הקרש מסתובב מתחת לרגליים', t: 'לחץ על הכפתור <b>פליפ</b>', re: /^(?!Back|Front).*(flip|Flip)/ },
+    { h: 'גראב באוויר', k: 'קפוץ (<kbd>רווח</kbd>) ובזמן שאתה באוויר החזק <kbd>Shift</kbd>', t: 'קפוץ, ובאוויר החזק את <b>גראב</b>', re: /^(Indy|Melon|Stalefish|Tailgrab|Nosegrab)$/ },
+    { h: 'מנואל', k: 'כשאתה נוסע על הקרקע החזק <kbd>Shift</kbd>. רוכבים על שני גלגלים', t: 'כשאתה נוסע, החזק <b>גראב</b> על הקרקע', re: /^Manual$/ },
+    { h: 'גריינד', k: 'סע לכיוון מעקה או קצה של ספסל, קפוץ ונחת עליו. הקרש יחליק עליו לבד', t: 'סע לכיוון מעקה, קפוץ ונחת עליו', grind: 0.3 },
+    { h: 'קומבו', k: 'תעשה כמה טריקים ברצף בלי ליפול. צריך 1,000 נקודות בקומבו אחד', t: 'תעשה כמה טריקים ברצף בלי ליפול. צריך 1,000 נקודות', bank: 1000 },
+    { h: 'משימות בעיר', k: 'רואה עמוד אור כתום? זה אתגר! סע אליו, עצור בתוך העיגול, והאתגר מתחיל', t: 'סע לעמוד אור כתום ועצור בתוך העיגול', chk: () => LOT.on },
+  ];
+  let on = false, i = 0, ok = 0, yawAcc = 0, lastYaw = null, el = null;
+  function draw() {
+    if (!el) { el = document.createElement('div'); el.id = 'tutp'; document.body.appendChild(el);
+      el.addEventListener('click', e => { if (e.target.dataset.a === 'skip') stop(true); if (e.target.dataset.a === 'next') next(); }); }
+    el.hidden = !on; if (!on) return;
+    const s = S[i];
+    el.innerHTML = '<b><span>🎓 מדריך למתחילים</span><span>' + (i + 1) + '/' + S.length + '</span></b>' +
+      '<h4>' + (ok > 0 ? '✅ ' : '') + s.h + '</h4><p>' + (touch ? s.t : s.k) + '</p>' +
+      '<div class="dots">' + S.map((_, j) => '<i class="' + (j < i ? 'd' : j === i ? 'c' : '') + '"></i>').join('') + '</div>' +
+      '<div class="tb"><button data-a="skip" type="button">דלג על המדריך</button><button data-a="next" type="button">הבא ›</button></div>';
+  }
+  function pass() { if (ok) return; ok = 0.9; sLand && sLand(); hype('NICE!', 'good'); draw(); }
+  function next() { i++; ok = 0; yawAcc = 0; lastYaw = null; if (i >= S.length) return stop(false); draw(); }
+  function stop(skip) {
+    on = false; draw(); try { localStorage.setItem('neo_tut_done', '1'); } catch (e) {}
+    if (!skip) { addXP(200); hype('מדריך הושלם!', 'good'); pop('🎉 סיימת את המדריך! קיבלת 200 XP. עכשיו העיר שלך'); }
+  }
+  function start() { on = true; i = 0; ok = 0; yawAcc = 0; lastYaw = null; draw(); }
+  function tick(dt) {
+    if (!on || !running) return;
+    if (ok > 0) { ok -= dt; if (ok <= 0) next(); return; }
+    const s = S[i];
+    if (s.chk && s.chk()) pass();
+    if (s.turn && P.s > 2) { if (lastYaw !== null) { let d = P.yaw - lastYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yawAcc += Math.abs(d); } lastYaw = P.yaw; if (yawAcc > s.turn) pass(); }
+  }
+  function ev(e, a) {
+    if (!on || ok > 0) return; const s = S[i];
+    if (e === 'trick' && s.re && s.re.test(a)) pass();
+    if (e === 'grind' && s.grind && a >= s.grind) pass();
+    if (e === 'bank' && s.bank && a >= s.bank) pass();
+  }
+  const first = () => { try { return !localStorage.getItem('neo_tut_done'); } catch (e) { return false; } };
+  return { start, tick, ev, first, get on() { return on; }, get i() { return i; } };
+})();
+// falling 9+ m (off a roof) is not a "landing": put the rider back where they last rode safely
+const SAFE = { pts: [], t: 0, peak: 0,
+  tick(dt) {
+    if (MAPID !== 'neo' || !running) return;
+    if (P.mode === 'air') this.peak = Math.max(this.peak, P.y); else this.peak = P.y;
+    if (P.mode === 'ground' && P.s > 0.5) { this.t -= dt; if (this.t <= 0) { this.t = 0.4; this.pts.push({ x: P.x, z: P.z, y: P.y, yaw: P.yaw }); if (this.pts.length > 8) this.pts.shift(); } }
+  },
+  check() {
+    if (MAPID !== 'neo' || this.peak - P.y < 9 || !this.pts.length) return false;
+    const sp = this.pts[Math.max(0, this.pts.length - 5)]; this.pts.length = 0; this.peak = sp.y;
+    teleportTo(sp, '🪂 נפלת מהגג! חוזרים למעלה'); hype('BAD ONE!', 'bad'); return true;
+  },
+};
+// lift pads: street level → back up to the roofs
+const LIFTS = (() => {
+  const D = [{ x: -12, z: -255, to: 0, n: 'מעלית לגג הפתיחה' }, { x: 37, z: -186, to: 0, n: 'מעלית לגג הפתיחה' },
+             { x: 90, z: -140, to: 4, n: 'מעלית לספירלה' }, { x: -45, z: 12, to: 0, n: 'מעלית לגג הפתיחה' }];
+  const grp = new THREE.Group(); grp.visible = false; scene.add(grp); let built = false, cool = 0;
+  function build() {
+    built = true;
+    for (const d of D) {
+      d.y = HneoRef(d.x, d.z, 0.5); const g = new THREE.Group(); g.position.set(d.x, d.y, d.z);
+      const m = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 30, 24, 1, true), m(0x29f0ff)); beam.position.y = 15;
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1.6, 40), m(0x29f0ff)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.05;
+      const lbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(512, 128, (c, w, h) => {
+        c.font = '900 54px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#9ff8ff'; c.shadowColor = '#00c8ff'; c.shadowBlur = 16; c.fillText('⬆ ' + d.n, w / 2, 82); }), depthWrite: false, toneMapped: false }));
+      lbl.scale.set(7, 1.75, 1); lbl.position.y = 3.6; g.add(beam, disc, lbl); grp.add(g); d.beam = beam;
+    }
+  }
+  function tick(dt) {
+    grp.visible = MAPID === 'neo'; if (!grp.visible || !NEO.grid) return; if (!built) build();
+    const k = 0.3 + 0.12 * Math.sin(performance.now() / 260); for (const d of D) d.beam.material.opacity = k;
+    cool -= dt; if (cool > 0 || !running || P.mode !== 'ground') return;
+    for (const d of D) if (Math.hypot(P.x - d.x, P.z - d.z) < 1.7 && Math.abs(P.y - d.y) < 1.5) {
+      const sp = NEO.spawns[d.to]; cool = 2; SAFE.pts.length = 0; teleportTo({ x: sp.x, z: sp.z, y: sp.y, yaw: sp.yaw }, '⬆ עלית ל' + sp.n + '!'); sPop(); return;
+    }
+  }
+  return { D, tick };
+})();
 let carGrT = 0, carAirT = 0, carDist = 0, carZT = 0;
 function careerTick(dt) {
   if (MAPID !== 'neo' || !running) return;
-  TRAIL(dt); RINGS.spin(dt); GATES.tick(dt); LOT.tick(dt);
+  TRAIL(dt); RINGS.spin(dt); GATES.tick(dt); LOT.tick(dt); TUT.tick(dt); SAFE.tick(dt); LIFTS.tick(dt);
   if (EV.on) EV.tick(dt);
   if (P.mode === 'grind') carGrT += dt; else if (carGrT > 0) { careerEv('grind', carGrT); carGrT = 0; }
   if (P.mode === 'air') carAirT += dt; else if (carAirT > 0) { if (P.mode !== 'bail') careerEv('air', carAirT); carAirT = 0; }
@@ -2552,6 +2644,7 @@ function flipDone() { addTrick(P.bflip.dir < 0 ? 'Backflip' : 'Frontflip', 1200)
 function endGrab() { if (P.grab > 0.25) { const tw = P.grab > 0.8, G2 = GRABS[P.grabType] || GRABS.indy; addTrick((tw ? 'Tweaked ' : '') + G2.n, 150 + Math.round(P.grab * 400) + (tw ? 200 : 0)); } P.grab = 0; }
 const LOG = [];
 function land() {
+  if (SAFE.check()) return;
   if (P.fromEdge && P.air < 0.25 && !P.trick && !P.bflip && !(P.grab > 0) && !P.vert) {
     const hs = Math.hypot(P.vx, P.vz), t = slopeBack(P.x, P.z, P.yaw), c = 1 / Math.sqrt(1 + t * t);
     P.s = hs + Math.max(0, -P.vy) * Math.max(0, -t * c) * 0.9; P.mode = 'ground'; P.fromEdge = false; P.spin = 0;
@@ -3146,7 +3239,7 @@ requestAnimationFrame(tick);
 // the mountain map was retired: the city is the only map, so start loading it right away
 for (const o of PEAK_OBJS) o.visible = false; scene.background.set(0x090519); scene.fog.color.set(0x1b0c38);   // no mountain behind the menu while the city loads
 document.querySelector('#maps .mapb[data-map="neo"]').click();
-window.__skate = { LOT, PROPS, LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, get actions() { return actions; }, get model() { return model; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys, step(n, dt = 1 / 60) { window.__dtFix = dt; window.__noRender = true; try { for (let i = 0; i < n; i++) tick(true); } finally { window.__dtFix = 0; window.__noRender = false; } } };
+window.__skate = { LOT, TUT, SAFE, LIFTS, PROPS, LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, get actions() { return actions; }, get model() { return model; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys, step(n, dt = 1 / 60) { window.__dtFix = dt; window.__noRender = true; try { for (let i = 0; i < n; i++) tick(true); } finally { window.__dtFix = 0; window.__noRender = false; } } };
 }
 </script>
 </body>
