@@ -2546,6 +2546,108 @@ function windowTex() {
     g.globalAlpha = 1;
   }, true);
 }
+/* ---- real-world look (Poly Haven, CC0): photo-scanned concrete / asphalt mapped by world position (triplanar), so the
+   texture sits right on every ramp, bowl and wall whatever the mesh UVs are; plus real street props along the walls ---- */
+function triplanar(m, name, scale, roughMul, nStr) {
+  const TL = new THREE.TextureLoader(), ld = (k, srgb) => { const t = TL.load('assets/tex/' + name + '_' + k + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const U = { tDiff: { value: ld('Diffuse', true) }, tNor: { value: ld('nor_gl') }, tRough: { value: ld('Rough') }, tScale: { value: scale }, tRM: { value: roughMul }, tNS: { value: nStr } };
+  m.map = null; m.roughnessMap = null; m.normalMap = null;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying vec3 vTN;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vTW; varying vec3 vTN; uniform sampler2D tDiff, tNor, tRough; uniform float tScale, tRM, tNS;
+vec3 tpW() { vec3 w = pow(abs(normalize(vTN)), vec3(4.0)); return w / (w.x + w.y + w.z); }
+vec4 tp(sampler2D t) { vec3 w = tpW(), p = vTW * tScale; return texture2D(t, p.zy) * w.x + texture2D(t, p.xz) * w.y + texture2D(t, p.xy) * w.z; }`)
+      .replace('#include <map_fragment>', 'vec3 tdc = tp(tDiff).rgb; diffuseColor.rgb *= mix(vec3(dot(tdc, vec3(0.3, 0.59, 0.11))), tdc, 0.2) * 1.15;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(roughness * tp(tRough).g * tRM, 0.04, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 N = normalize(vTN), w = tpW(), p = vTW * tScale;
+  vec3 nx = texture2D(tNor, p.zy).xyz * 2.0 - 1.0, ny = texture2D(tNor, p.xz).xyz * 2.0 - 1.0, nz = texture2D(tNor, p.xy).xyz * 2.0 - 1.0;
+  nx = vec3(nx.xy * tNS + N.zy, abs(nx.z) * N.x); ny = vec3(ny.xy * tNS + N.xz, abs(ny.z) * N.y); nz = vec3(nz.xy * tNS + N.xy, abs(nz.z) * N.z);
+  vec3 wn = normalize(nx.zyx * w.x + ny.xzy * w.y + nz.xyz * w.z);
+  normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz) * faceDirection; }`);
+  };
+  m.customProgramCacheKey = () => 'tri_' + name;
+  m.needsUpdate = true;
+  return m;
+}
+var PROPS = (() => {
+  const KIND = { can: 'metal_trash_can', hyd: 'fire_hydrant', lamp: 'street_lamp_01', ubox: 'utility_box_01', tyre: 'old_tyre', barrel: 'barrel_03',
+    bag: 'trashbag', crate: 'plastic_crate_01', box: 'cardboard_box_01', sign: 'WetFloorSign_01', boom: 'boombox' };
+  // little scenes: [kind, sideways offset, out-from-wall offset, height, turn]
+  const SET = { can: [['can', 0, 0, 0, 0], ['bag', 0.85, 0.1, 0, 1.2]], crate: [['crate', 0, 0, 0, 0], ['crate', 0.05, 0, 'top', 0.35], ['box', 0.9, 0.15, 0, -0.4]],
+    barrel: [['barrel', 0, 0, 0, 0], ['tyre', 1.0, 0.2, 0, 0]], boom: [['box', 0, 0, 0, 0.2], ['boom', 0, 0, 'top', -0.3]] };
+  // at the foot of walls, away from ramps, rails, rings and the race line (found by scanning the height map)
+  const PLACE = [
+    [-75, 0, -161, 0.79, 'ubox'], [-75, 0, -143, 2.36, 'barrel'], [-72, 0, -96, 1.57, 'can'], [-69, 0, -161, 1.57, 'tyre'], [-66, 0, -93, 3.14, 'crate'],
+    [-62, 0, -173, 3.14, 'hyd'], [-60, 0, -96, 4.71, 'box'],
+    [-48, 0, -169, 0, 'lamp'], [-42, 0, -169, 0, 'can'], [-36, 0, -169, 0, 'lamp'], [-30, 0, -169, 0, 'crate'], [-24, 0, -169, 0, 'lamp'], [-18, 0, -169, 0, 'boom'],
+    [-12, 0, -169, 0, 'lamp'], [-6, 0, -169, 0, 'hyd'], [0, 0, -169, 0, 'lamp'], [6, 0, -169, 0, 'barrel'],
+    [6, 2.4, -150, 4.71, 'sign'], [-37, 0, -44, 1.57, 'ubox'], [-23, 0, 2, 0.79, 'can'],
+    [-32, 0, 31, 1.57, 'lamp'], [-32, 0, 37, 1.57, 'can'], [-32, 0, 43, 1.57, 'lamp'], [-32, 0, 49, 1.57, 'barrel'], [-32, 0, 55, 1.57, 'lamp'], [-32, 0, 61, 1.57, 'crate'], [-32, 0, 67, 1.57, 'lamp'],
+    [32, 0, 31, 4.71, 'lamp'], [32, 0, 37, 4.71, 'hyd'], [32, 0, 43, 4.71, 'lamp'], [32, 0, 49, 4.71, 'boom'], [32, 0, 55, 4.71, 'lamp'], [32, 0, 61, 4.71, 'crate'], [32, 0, 67, 4.71, 'lamp'],
+    [39, 0, -14, 1.57, 'can'], [39, 0, -6, 1.57, 'ubox'], [73, 18.72, -206, 0, 'crate'],
+  ];
+  const grp = new THREE.Group(); grp.visible = false; scene.add(grp);
+  const cols = []; let state = 'none', pm = null;
+  const poolMat = () => pm || (pm = new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g, w, h) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,200,140,0.55)'); r.addColorStop(0.5, 'rgba(255,170,110,0.18)'); r.addColorStop(1, 'rgba(255,150,90,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  function prep(root, kind) {
+    root.traverse(o => {
+      if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
+      const m = o.material; if (!m) return;
+      m.envMapIntensity = 0.6;
+      if (kind === 'lamp' && /glass|bulb/i.test(m.name || '')) { m.emissive = new THREE.Color(0xffd29a); m.emissiveIntensity = /bulb/i.test(m.name) ? 6 : 1.6; m.toneMapped = false; }
+    });
+    return root;
+  }
+  async function load() {
+    if (state !== 'none' || !IS_LOCAL) return; state = 'loading';
+    try {
+      const L = new GLTFLoader(), src = {};
+      await Promise.all(Object.entries(KIND).map(([k, n]) => new Promise(res => L.load('assets/props/' + n + '/' + n + '.gltf', g => { src[k] = prep(g.scene, k); res(); }, undefined, e => { console.warn('prop', n, e); res(); }))));
+      const box = new THREE.Box3();
+      for (const [x, y, z, wall, kind] of PLACE) {
+        const set = SET[kind] || [[kind, 0, 0, 0, 0]], G = new THREE.Group();
+        const face = wall + Math.PI, fx = Math.sin(face), fz = Math.cos(face), sx = Math.cos(face), sz = -Math.sin(face);
+        let topY = 0;
+        for (const [k, side, out, hy, turn] of set) {
+          if (!src[k]) continue;
+          const o = src[k].clone(); o.rotation.y = face + turn;
+          o.position.set(sx * side + fx * out, hy === 'top' ? topY : hy, sz * side + fz * out);
+          G.add(o); box.setFromObject(o); if (hy !== 'top') topY = Math.max(topY, box.max.y);
+        }
+        G.position.set(x, y, z); grp.add(G); G.updateMatrixWorld(true);
+        if (kind === 'lamp') {             // warm pool of light on the ground under the bulb
+          let bulb = null; G.traverse(o => { if (o.isMesh && /bulb/i.test(o.material.name || '')) bulb = o; });
+          const v = new THREE.Vector3(); if (bulb) { new THREE.Box3().setFromObject(bulb).getCenter(v); } else v.set(x, 0, z);
+          const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32), poolMat()); pool.rotation.x = -Math.PI / 2; pool.position.set(v.x, y + 0.03, v.z); grp.add(pool);
+        }
+        box.setFromObject(G); if (box.isEmpty()) continue;
+        const r = Math.min(1.1, Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 * 0.85);
+        cols.push({ x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2, y: box.min.y, top: box.max.y, r: kind === 'lamp' ? 0.25 : r });
+      }
+      state = 'ready';
+    } catch (e) { console.warn(e); state = 'error'; }
+  }
+  // bump into them like into a wall; small ones can be ollied over
+  function collide() {
+    if (!grp.visible || !cols.length) return;
+    for (const c of cols) {
+      const dx = P.x - c.x, dz = P.z - c.z, R = c.r + 0.3; if (Math.abs(dx) > R || Math.abs(dz) > R) continue;
+      const d = Math.hypot(dx, dz); if (d >= R || P.y > c.top - 0.1 || P.y + 1.7 < c.y) continue;
+      const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0;
+      P.x = c.x + nx * R; P.z = c.z + nz * R;
+      if (P.mode === 'ground') {
+        const [hx, hz] = dirOf(P.yaw), into = -(hx * nx + hz * nz);
+        if (into * P.s > 6) { crash(hx, hz); return; }
+        if (into > 0) P.s *= Math.max(0.35, 1 - into * 0.6);
+      } else if (P.mode === 'air') { const vn = P.vx * nx + P.vz * nz; if (vn < 0) { P.vx -= nx * vn; P.vz -= nz * vn; } }
+    }
+  }
+  return { load, collide, grp, cols, get state() { return state; } };
+})();
 async function loadNeo(onProgress) {
   if (NEO.state !== 'none') return;
   NEO.state = 'loading';
@@ -2594,7 +2696,8 @@ async function loadNeo(onProgress) {
       const fix = m => {
         const n = m.name || '';
         if (n.includes('Glass_Tower')) return new THREE.MeshStandardMaterial({ color: 0x2a3050, map: win, emissive: 0xffffff, emissiveMap: win, emissiveIntensity: 1.1, roughness: 0.4, metalness: 0.2 });
-        if (n.includes('Concrete') || n.includes('Asphalt')) { m.map = conc; m.color.set(n.includes('Asphalt') ? 0x2a2c36 : 0x6d6f80); m.roughness = n.includes('Asphalt') ? 0.35 : 0.8; }
+        if (n.includes('Concrete')) { if (!m.userData.tri) { m.userData.tri = 1; m.color.set(0xa8b0cc); m.roughness = 1; triplanar(m, 'smooth_concrete_floor', 0.42, 1.0, 0.9); } return m; }
+        if (n.includes('Asphalt')) { if (!m.userData.tri) { m.userData.tri = 1; m.color.set(0x5c6274); m.roughness = 1; triplanar(m, 'clean_asphalt', 0.3, 0.75, 1.0); } return m; }
         if (n.includes('Neon') || n.includes('Holo')) { m.emissiveIntensity = Math.max(m.emissiveIntensity || 1, 2.2); m.toneMapped = false; }
         return m;
       };
@@ -2609,6 +2712,7 @@ function setMap(id) {
   if (board.userData.neon) { board.userData.neon.visible = neo; board.userData.simple.visible = !neo; }
   for (const o of PEAK_OBJS) o.visible = !neo;
   if (NEO.group) NEO.group.visible = neo;
+  if (PROPS) { PROPS.grp.visible = neo; if (neo) PROPS.load(); }
   const swap = (arr, src) => { arr.length = 0; arr.push(...src); };
   swap(QPS, neo ? [] : PEAK.QPS); swap(GRINDS, neo ? NEO.grinds : PEAK.GRINDS); swap(WALLS, neo ? [] : PEAK.WALLS); swap(SPAWNS, neo ? NEO.spawns : PEAK.SPAWNS);
   H = neo ? Hneo : Hpeak;
@@ -2697,7 +2801,7 @@ function tick(manual) {
       P.bail -= h; P.s *= 0.97;
       if (P.bail <= 0) { P.mode = 'ground'; P.s = 0; P.fakie = false; P.y = H(P.x, P.z); P.pitch = 0; board.rotation.set(0, 0, 0); boardPivot.rotation.set(0, 0, 0); boardPivot.position.set(0, 0.09, 0); riderG.rotation.set(0, 0, 0); riderG.position.set(0, DECK_TOP, 0); play('Ride', 0.2); }
     }
-    if (P.mode === 'walk' || P.mode === 'ground' || P.mode === 'air') { railCollide(px0, pz0); voidGuard(px0, pz0); }
+    if (P.mode === 'walk' || P.mode === 'ground' || P.mode === 'air') { railCollide(px0, pz0); if (PROPS) PROPS.collide(); voidGuard(px0, pz0); }
   }
   applyFlick();
   if (done) P.s = Math.max(0, P.s - 6 * dt);
@@ -2919,7 +3023,7 @@ requestAnimationFrame(tick);
 // the mountain map was retired: the city is the only map, so start loading it right away
 for (const o of PEAK_OBJS) o.visible = false; scene.background.set(0x090519); scene.fog.color.set(0x1b0c38);   // no mountain behind the menu while the city loads
 document.querySelector('#maps .mapb[data-map="neo"]').click();
-window.__skate = { LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, get actions() { return actions; }, get model() { return model; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys, step(n, dt = 1 / 60) { window.__dtFix = dt; window.__noRender = true; try { for (let i = 0; i < n; i++) tick(true); } finally { window.__dtFix = 0; window.__noRender = false; } } };
+window.__skate = { PROPS, LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, get actions() { return actions; }, get model() { return model; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys, step(n, dt = 1 / 60) { window.__dtFix = dt; window.__noRender = true; try { for (let i = 0; i < n; i++) tick(true); } finally { window.__dtFix = 0; window.__noRender = false; } } };
 }
 </script>
 </body>
