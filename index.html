@@ -2036,7 +2036,7 @@ const LOT = (() => {
       ring.rotation.x = Math.PI / 2; ring.position.y = 0.06;
       const disc = new THREE.Mesh(new THREE.CircleGeometry(3, 48), beamMat(0xff8a1f)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.04;
       const lbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(512, 128, (c, w, h) => {
-        c.font = '900 64px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffb15c'; c.shadowColor = '#ff6a00'; c.shadowBlur = 18; c.fillText('📍 ' + d.n, w / 2, 84); }), depthWrite: false, toneMapped: false }));
+        c.font = '900 64px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffb15c'; c.shadowColor = '#ff6a00'; c.shadowBlur = 18; c.fillText('📍 ' + d.he, w / 2, 84); }), depthWrite: false, toneMapped: false }));
       lbl.scale.set(8, 2, 1); lbl.position.y = 5.2;
       const core = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 60, 12, 1, true), beamMat(0xffc27a)); core.material.opacity = 0.55; core.position.y = 30;
       g.add(beam, core, ring, disc, lbl); grp.add(g); d.g = g; d.beam = beam; d.ring = ring;
@@ -2091,7 +2091,7 @@ const LOT = (() => {
     CAR.lots = CAR.lots || {};
     const old = CAR.lots[d.id] || 0;
     if (m && (!old || m < old)) { CAR.lots[d.id] = m; addXP(XPM[m] - (old ? XPM[old] : 0)); carSave(); paint(); }
-    banner(m ? 'SPOT ' + (m === 1 ? 'OWNED!' : 'DONE') : 'נגמר הזמן', (why ? why + ' · ' : '') + d.he + ' · ' + n + '/' + all + (m ? ' · ' + MED[m] : ' · נסה שוב'), m === 1);
+    banner(m ? (m === 1 ? 'המקום שלך!' : 'כל הכבוד!') : 'נגמר הזמן', (why ? why + ' · ' : '') + d.he + ' · ' + n + '/' + all + (m ? ' · ' + MED[m] : ' · נסה שוב'), m === 1);
   }
   function hud() {
     const el = $('lotp'); if (!el) return;
