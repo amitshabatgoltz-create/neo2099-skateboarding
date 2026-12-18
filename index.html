@@ -172,6 +172,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 #maps .mapb.on{background:var(--red);color:#fff;box-shadow:0 3px 0 var(--deep)}
 #mapinfo{font-size:13px;color:#6b3a3e;margin-bottom:8px;min-height:18px}
 @media (prefers-reduced-motion:reduce){#pop,.bar i{transition:none}}
+#lotp{position:fixed;top:64px;left:50%;transform:translateX(-50%);min-width:260px;max-width:min(420px,92vw);background:rgba(16,8,30,.82);border:2px solid #ff8a1f;border-radius:14px;padding:10px 16px;color:#fff;font:600 14px system-ui,sans-serif;direction:rtl;z-index:30;box-shadow:0 0 22px rgba(255,138,31,.45);pointer-events:none}
+#lotp b{display:flex;justify-content:space-between;gap:12px;font-size:17px;color:#ffb15c}#lotp small{display:block;opacity:.8;margin:2px 0 4px}
+#lotp ul{margin:6px 0 2px;padding:0;list-style:none}#lotp li{margin:3px 0}#lotp li.ok{color:#7dffb0}#lotp em{display:block;margin-top:6px;color:#ffd23f;font-style:normal}
+#lotp .lott{color:#fff;background:#ff8a1f;border-radius:8px;padding:0 8px}#lotp .lotcd{font:900 56px system-ui;text-align:center;color:#ffd23f}
 </style>
 </head>
 <body>
@@ -189,6 +193,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 <div id="pop"></div>
 <div id="hype" aria-live="polite"></div>
 <div id="mtrack"></div>
+<div id="lotp" hidden></div>
 <div id="cban" hidden><div class="pb-in"><b id="cbt"></b><small id="cbs"></small></div></div>
 <div id="evhud" hidden><h4 id="evname"></h4><div class="tm" id="evtime"></div><ol id="evrank"></ol></div>
 <div id="evcount" hidden></div>
@@ -1549,6 +1554,7 @@ function zoneAt(x, z, y) {
 let carZone = '';
 function careerEv(ev, a, b) {
   if (MAPID !== 'neo') return;
+  LOT.ev(ev, a, b);
   if (ev === 'bank' && EV.on && EV.def.type === 'spot' && EV.phase === 'go') EV.score += a;
   if (ev === 'bank' && a > 0) addXP(Math.min(60, Math.floor(a / 150)), true);
   for (const m of activeMissions()) {
@@ -1959,10 +1965,124 @@ const GATES = (() => {
 })();
 GATES.hud();
 
+/* ---- OWN THE SPOT (like the real skate games): each place in the city has its own list of challenges that fit it.
+   Ride into the orange beam, stop, and you get 75 s to tick them off. All = gold, most = silver, one = bronze. ---- */
+const LOT = (() => {
+  const T = 75;
+  const DEF = [
+    { id: 'street', n: 'NEO STREET', he: 'הרחוב', sp: 2, r: 34, ob: [
+      { t: 'trick', re: /^Kickflip$/, he: 'קיקפליפ' }, { t: 'grind', s: 2, he: 'גריינד של 2 שניות' }, { t: 'trick', re: /^Manual$/, he: 'מנואל' },
+      { t: 'jump', x: 4.8, z: -77.6, r: 7, s: 0.6, he: 'לקפוץ מעל מעקה המדרגות' }, { t: 'combo', pts: 2500, he: 'קומבו של 2,500' }] },
+    { id: 'bowl', n: 'MEGA BOWL', he: 'מגה בול', sp: 1, r: 38, ob: [
+      { t: 'air', s: 1.0, he: 'אוויר של שנייה שלמה' }, { t: 'grind', s: 1.5, he: 'גריינד על הקופינג' }, { t: 'trick', re: /^(Indy|Melon|Stalefish|Tailgrab|Nosegrab)$/, he: 'גראב באוויר' },
+      { t: 'trick', re: /^(Back|Front)flip$/, he: 'סלטה (אחורה או קדימה)' }, { t: 'combo', pts: 3000, he: 'קומבו של 3,000' }] },
+    { id: 'free', n: 'FREESTYLE PLAZA', he: 'פריסטייל', sp: 3, r: 34, ob: [
+      { t: 'trick', re: /^360 Flip$/, he: '360 פליפ' }, { t: 'trick', re: /^Impossible$/, he: 'אימפוסיבל' }, { t: 'trick', re: /^Varial/, he: 'וריאל פליפ' },
+      { t: 'air', s: 1.2, he: 'אוויר של 1.2 שניות' }, { t: 'combo', pts: 4000, he: 'קומבו של 4,000' }] },
+    { id: 'roof', n: 'ROOFTOP', he: 'גג הפתיחה', sp: 0, r: 30, ob: [
+      { t: 'grind', s: 2, he: 'גריינד של 2 שניות על הגג' }, { t: 'jump', x: 18.2, z: -186, r: 5, s: 0.7, he: 'לעוף מהקיקר שבקצה הגג' },
+      { t: 'reach', x: 51, z: -198, y: 24.3, he: 'לחצות את הגשר לגג הספירלה' }, { t: 'combo', pts: 2000, he: 'קומבו של 2,000' }] },
+    { id: 'spiral', n: 'TOWER SPIRAL', he: 'הספירלה', sp: 4, r: 34, ob: [
+      { t: 'trick', re: /^Wallride$/, he: 'וולרייד על קיר הספירלה' }, { t: 'reach', x: 49, z: -139.5, y: 2.4, he: 'לרדת את כל הספירלה' },
+      { t: 'air', s: 0.8, he: 'אוויר של 0.8 שניות' }, { t: 'combo', pts: 2000, he: 'קומבו של 2,000' }] },
+    { id: 'sky', n: 'SKY RAIL', he: 'מסילת השמיים', sp: 5, r: 34, ob: [
+      { t: 'grind', s: 4, he: 'גריינד ארוך של 4 שניות' }, { t: 'reach', x: 38, z: -274.5, y: 2, he: 'להגיע לכיכר השמיים' },
+      { t: 'trick', re: /^(Boardslide|Smith Grind|Crooked Grind|Nose Grind)$/, he: 'גריינד מיוחד (סמית׳, נוז, קרוקד או בורדסלייד)' }, { t: 'combo', pts: 3000, he: 'קומבו של 3,000' }] },
+  ];
+  const MED = ['', '🥇 זהב', '🥈 כסף', '🥉 ארד'], XPM = [0, 150, 80, 40];
+  const grp = new THREE.Group(); grp.visible = false; scene.add(grp);
+  let built = false, cur = null, phase = 'idle', tLeft = 0, still = 0, cd = 0, done = [], take = null, prevMode = '', near = null, panelKey = '';
+  const best = id => ((CAR.lots || {})[id] || 0);
+  function build() {
+    built = true;
+    const beamMat = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    for (const d of DEF) {
+      const s = NEO.spawns[d.sp], [fx, fz] = dirOf(s.yaw);
+      d.x = s.x + fx * 6; d.z = s.z + fz * 6; d.y = HneoRef(d.x, d.z, s.y + 1);
+      const g = new THREE.Group(); g.position.set(d.x, d.y, d.z);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 60, 24, 1, true), beamMat(0xff8a1f)); beam.position.y = 30;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(3, 0.09, 8, 64), new THREE.MeshBasicMaterial({ color: 0xff8a1f, toneMapped: false }));
+      ring.rotation.x = Math.PI / 2; ring.position.y = 0.06;
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(3, 48), beamMat(0xff8a1f)); disc.rotation.x = -Math.PI / 2; disc.position.y = 0.04;
+      const lbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(512, 128, (c, w, h) => {
+        c.font = '900 64px system-ui, sans-serif'; c.textAlign = 'center'; c.fillStyle = '#ffb15c'; c.shadowColor = '#ff6a00'; c.shadowBlur = 18; c.fillText('📍 ' + d.n, w / 2, 84); }), depthWrite: false, toneMapped: false }));
+      lbl.scale.set(8, 2, 1); lbl.position.y = 5.2;
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 60, 12, 1, true), beamMat(0xffc27a)); core.material.opacity = 0.55; core.position.y = 30;
+      g.add(beam, core, ring, disc, lbl); grp.add(g); d.g = g; d.beam = beam; d.ring = ring;
+    }
+  }
+  function paint() { for (const d of DEF) { const m = best(d.id), c = m === 1 ? 0xffd23f : m ? 0x6fe3ff : 0xff8a1f; d.beam.material.color.set(c); d.ring.material.color.set(c); } }
+  const inArea = d => Math.hypot(P.x - d.x, P.z - d.z) < d.r && Math.abs(P.y - d.y) < 14;
+  function tick(dt) {
+    const on = MAPID === 'neo' && running && !EV.on;
+    if (on && NEO.state === 'ready' && !built) { build(); paint(); }
+    grp.visible = on;
+    if (!built) return;
+    for (const d of DEF) { d.ring.rotation.z += dt * 0.8; d.beam.material.opacity = 0.3 + 0.1 * Math.sin(performance.now() / 300); }
+    if (!on) { if (phase !== 'idle') stop(true); hud(); return; }
+    // take-off / landing for jump objectives
+    if (P.mode === 'air' && prevMode !== 'air') take = { x: P.x, z: P.z };
+    prevMode = P.mode;
+    if (phase === 'idle') {
+      near = DEF.find(d => Math.hypot(P.x - d.x, P.z - d.z) < 3.2 && Math.abs(P.y - d.y) < 2.5) || null;
+      if (near && P.mode === 'ground' && P.s < 1.5) { still += dt; if (still > 0.6) { cur = near; phase = 'count'; cd = 3; done = []; still = 0; } }
+      else still = 0;
+    } else if (phase === 'count') {
+      cd -= dt; if (cd <= 0) { phase = 'go'; tLeft = T; combo = { list: [], base: 0 }; drawCombo(); try { sPop(); } catch (e) {} }
+    } else if (phase === 'go') {
+      tLeft -= dt;
+      for (const [i, o] of cur.ob.entries()) if (o.t === 'reach' && !done.includes(i) && Math.hypot(P.x - o.x, P.z - o.z) < 4 && Math.abs(P.y - o.y) < 3) tickOff(i);
+      if (tLeft <= 0 || done.length === cur.ob.length) stop(false);
+      else if (Math.hypot(P.x - cur.x, P.z - cur.z) > cur.r + 25 && !cur.ob.some(o => o.t === 'reach' && Math.hypot(P.x - o.x, P.z - o.z) < 30)) stop(false, 'יצאת מהספוט');
+    }
+    hud();
+  }
+  function tickOff(i) {
+    if (done.includes(i)) return; done.push(i);
+    pop('✓ ' + cur.ob[i].he); try { sBank(); } catch (e) {} rumble(0.3, 0.6, 120);
+  }
+  function ev(e, a, b) {
+    if (phase !== 'go' || !cur) return;
+    const here = inArea(cur);
+    cur.ob.forEach((o, i) => {
+      if (done.includes(i)) return;
+      if (o.t === 'trick' && e === 'trick' && here && o.re.test(a)) tickOff(i);
+      else if (o.t === 'grind' && e === 'grind' && here && a >= o.s) tickOff(i);
+      else if (o.t === 'air' && e === 'air' && here && a >= o.s) tickOff(i);
+      else if (o.t === 'combo' && e === 'bank' && here && a >= o.pts) tickOff(i);
+      else if (o.t === 'jump' && e === 'air' && a >= o.s && take && Math.hypot(take.x - o.x, take.z - o.z) < o.r) tickOff(i);
+    });
+  }
+  function stop(silent, why) {
+    const d = cur, n = done.length, all = d ? d.ob.length : 0; phase = 'idle'; cur = null; still = -1.5;
+    if (silent || !d) return;
+    const m = n === all ? 1 : n >= Math.ceil(all * 0.6) ? 2 : n >= 1 ? 3 : 0;
+    CAR.lots = CAR.lots || {};
+    const old = CAR.lots[d.id] || 0;
+    if (m && (!old || m < old)) { CAR.lots[d.id] = m; addXP(XPM[m] - (old ? XPM[old] : 0)); carSave(); paint(); }
+    banner(m ? 'SPOT ' + (m === 1 ? 'OWNED!' : 'DONE') : 'נגמר הזמן', (why ? why + ' · ' : '') + d.he + ' · ' + n + '/' + all + (m ? ' · ' + MED[m] : ' · נסה שוב'), m === 1);
+  }
+  function hud() {
+    const el = $('lotp'); if (!el) return;
+    let key, html = '';
+    if (phase === 'idle' && near) {
+      key = 'n' + near.id + best(near.id);
+      html = `<b>📍 ${near.he}</b><small>${best(near.id) ? 'הכי טוב: ' + MED[best(near.id)] : 'עוד לא כבשת את הספוט'}</small><ul>${near.ob.map(o => '<li>' + o.he + '</li>').join('')}</ul><em>עצור בתוך העיגול כדי להתחיל</em>`;
+    } else if (phase === 'count') {
+      key = 'c' + Math.ceil(cd); html = `<b>📍 ${cur.he}</b><div class="lotcd">${Math.ceil(cd)}</div>`;
+    } else if (phase === 'go') {
+      key = 'g' + Math.ceil(tLeft) + done.join(',');
+      html = `<b>📍 ${cur.he} <span class="lott">${Math.ceil(tLeft)}</span></b><ul>${cur.ob.map((o, i) => '<li class="' + (done.includes(i) ? 'ok' : '') + '">' + (done.includes(i) ? '✓ ' : '○ ') + o.he + '</li>').join('')}</ul>`;
+    } else key = '';
+    if (key === panelKey) return; panelKey = key;
+    el.hidden = !key; el.innerHTML = html;
+  }
+  return { tick, ev, get on() { return phase !== 'idle'; }, DEF, count: () => Object.values(CAR.lots || {}).filter(Boolean).length };
+})();
 let carGrT = 0, carAirT = 0, carDist = 0, carZT = 0;
 function careerTick(dt) {
   if (MAPID !== 'neo' || !running) return;
-  TRAIL(dt); RINGS.spin(dt); GATES.tick(dt);
+  TRAIL(dt); RINGS.spin(dt); GATES.tick(dt); LOT.tick(dt);
   if (EV.on) EV.tick(dt);
   if (P.mode === 'grind') carGrT += dt; else if (carGrT > 0) { careerEv('grind', carGrT); carGrT = 0; }
   if (P.mode === 'air') carAirT += dt; else if (carAirT > 0) { if (P.mode !== 'bail') careerEv('air', carAirT); carAirT = 0; }
@@ -3023,7 +3143,7 @@ requestAnimationFrame(tick);
 // the mountain map was retired: the city is the only map, so start loading it right away
 for (const o of PEAK_OBJS) o.visible = false; scene.background.set(0x090519); scene.fog.color.set(0x1b0c38);   // no mountain behind the menu while the city loads
 document.querySelector('#maps .mapb[data-map="neo"]').click();
-window.__skate = { PROPS, LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, get actions() { return actions; }, get model() { return model; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys, step(n, dt = 1 / 60) { window.__dtFix = dt; window.__noRender = true; try { for (let i = 0; i < n; i++) tick(true); } finally { window.__dtFix = 0; window.__noRender = false; } } };
+window.__skate = { LOT, PROPS, LOG, P, RIG, renderer, composer, boardPivot, THREE, get H() { return H; }, NEO, HneoRef, get GRINDS() { return GRINDS; }, get actions() { return actions; }, get model() { return model; }, start, state: () => ({ running, score, combo: combo.list.slice(), current, mode: P.mode }), key: c => pressed.add(c), keys, step(n, dt = 1 / 60) { window.__dtFix = dt; window.__noRender = true; try { for (let i = 0; i < n; i++) tick(true); } finally { window.__dtFix = 0; window.__noRender = false; } } };
 }
 </script>
 </body>
