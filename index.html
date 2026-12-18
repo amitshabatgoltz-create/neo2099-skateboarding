@@ -2706,9 +2706,9 @@ var PROPS = (() => {
     [-48, 0, -169, 0, 'lamp'], [-42, 0, -169, 0, 'can'], [-36, 0, -169, 0, 'lamp'], [-30, 0, -169, 0, 'crate'], [-24, 0, -169, 0, 'lamp'], [-18, 0, -169, 0, 'boom'],
     [-12, 0, -169, 0, 'lamp'], [-6, 0, -169, 0, 'hyd'], [0, 0, -169, 0, 'lamp'], [6, 0, -169, 0, 'barrel'],
     [6, 2.4, -150, 4.71, 'sign'], [-37, 0, -44, 1.57, 'ubox'], [-23, 0, 2, 0.79, 'can'],
-    [-32, 0, 31, 1.57, 'lamp'], [-32, 0, 37, 1.57, 'can'], [-32, 0, 43, 1.57, 'lamp'], [-32, 0, 49, 1.57, 'barrel'], [-32, 0, 55, 1.57, 'lamp'], [-32, 0, 61, 1.57, 'crate'], [-32, 0, 67, 1.57, 'lamp'],
+    [-32, 0, 31, 1.57, 'lamp'], [-32, 0, 37, 1.57, 'can'], [-32, 0, 49, 1.57, 'barrel'], [-32, 0, 55, 1.57, 'lamp'], [-32, 0, 61, 1.57, 'crate'], [-32, 0, 67, 1.57, 'lamp'],
     [32, 0, 31, 4.71, 'lamp'], [32, 0, 37, 4.71, 'hyd'], [32, 0, 43, 4.71, 'lamp'], [32, 0, 49, 4.71, 'boom'], [32, 0, 55, 4.71, 'lamp'], [32, 0, 61, 4.71, 'crate'], [32, 0, 67, 4.71, 'lamp'],
-    [39, 0, -14, 1.57, 'can'], [39, 0, -6, 1.57, 'ubox'], [73, 18.72, -206, 0, 'crate'],
+    [73, 18.72, -206, 0, 'crate'],
   ];
   const grp = new THREE.Group(); grp.visible = false; scene.add(grp);
   const cols = []; let state = 'none', pm = null;
@@ -2728,7 +2728,9 @@ var PROPS = (() => {
       const L = new GLTFLoader(), src = {};
       await Promise.all(Object.entries(KIND).map(([k, n]) => new Promise(res => L.load('assets/props/' + n + '/' + n + '.gltf', g => { src[k] = prep(g.scene, k); res(); }, undefined, e => { console.warn('prop', n, e); res(); }))));
       const box = new THREE.Box3();
+      const roofed = (x, z, y) => { const g = NEO.grid, k = Math.round((z - g.z0) / g.res) * g.nx + Math.round((x - g.x0) / g.res); return g.cnt[k] > 0 && g.hv[g.off[k] * 2] / 100 - 10 > y + 3; };
       for (const [x, y, z, wall, kind] of PLACE) {
+        if (roofed(x, z, y)) continue;      // inside a tower or under a deck: nobody would see it
         const set = SET[kind] || [[kind, 0, 0, 0, 0]], G = new THREE.Group();
         const face = wall + Math.PI, fx = Math.sin(face), fz = Math.cos(face), sx = Math.cos(face), sz = -Math.sin(face);
         let topY = 0;
@@ -2818,6 +2820,7 @@ async function loadNeo(onProgress) {
         if (n.includes('Glass_Tower')) return new THREE.MeshStandardMaterial({ color: 0x2a3050, map: win, emissive: 0xffffff, emissiveMap: win, emissiveIntensity: 1.1, roughness: 0.4, metalness: 0.2 });
         if (n.includes('Concrete')) { if (!m.userData.tri) { m.userData.tri = 1; m.color.set(0xa8b0cc); m.roughness = 1; triplanar(m, 'smooth_concrete_floor', 0.42, 1.0, 0.9); } return m; }
         if (n.includes('Asphalt')) { if (!m.userData.tri) { m.userData.tri = 1; m.color.set(0x5c6274); m.roughness = 1; triplanar(m, 'clean_asphalt', 0.3, 0.75, 1.0); } return m; }
+        if (n.includes('ShopLight')) { m.emissive = m.color.clone(); m.emissiveIntensity = 0.55; return m; }
         if (n.includes('Neon') || n.includes('Holo')) { m.emissiveIntensity = Math.max(m.emissiveIntensity || 1, 2.2); m.toneMapped = false; }
         return m;
       };
